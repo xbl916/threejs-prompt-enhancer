@@ -1,0 +1,4 @@
+[
+  {"id":"wide","viewport":{"width":1280,"height":720},"waitMs":600},
+  {"id":"portrait","mobile":true,"viewport":{"width":390,"height":844},"waitMs":600}
+]
