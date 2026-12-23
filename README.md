@@ -1,46 +1,53 @@
-# Three.js 中文提示词增强 · DSH 专业版
+# Three.js 中文提示词增强 · DSH 单文件版
 
-把一句创意、旧提示词、截图或可见视频帧，改写成能交给编码智能体的中文规格。默认只生成提示词，明确要求后才编码或迭代。使用 DSH 当前模型和本地文件，无需 npm、第三方生成 API 或密钥。模型本身是否联网取决于宿主设置。
+把一句创意、旧提示词、截图或可见视频帧，改写成可交给编码智能体的中文规格。默认只生成提示词，明确要求后才编码或迭代。使用当前模型，无需额外生成 API、密钥或 npm 包。
 
-**从旧版升级需要同时更新 [SKILL.md](SKILL.md) 和整个 references 目录。** 核心规则保留在入口，详细配方按题材读取。无需一次把所有内容放入上下文。
+**只安装 [SKILL.md](SKILL.md)。** 六篇专业原文已完整内嵌，另有两章专项补充。DSH 加载技能正文时即可获得这些内容，无需再发起六次文件读取。代价是每次载入正文都需要容纳整份文本。仓库内的 [references](references/) 仅保留为历史校对副本，修改技能以 SKILL.md 为准。
 
-## 直接发给 DSH
+## 复制给 DSH 安装或升级
 
-> 请安装或升级 https://github.com/xbl916/threejs-prompt-enhancer 到当前用户的 DSH 全局技能目录。先确认实际 dshHome 和执行宿主，把仓库下载到技能目录外的临时位置。检查 install.sh 后，用 bash install.sh "实际的技能根目录绝对路径" --update 执行，替换引号内文字为 dshHome 下的 skills 路径，不要再追加技能名。若不支持 Bash，先在扫描目录外备份旧版本，再复制 SKILL.md 和整个 references 到 skills/threejs-prompt-enhancer/。不要改模型配置，不要安装 npm 依赖。核对入口和六个引用文件与仓库一致，检查项目中有无旧版遮蔽全局版。报告路径和备份位置，尝试用 skill 工具加载 threejs-prompt-enhancer 并读 references/effects.md。无法验证时说明原因，不要只凭文件存在声称已加载。
+> 请把 https://github.com/xbl916/threejs-prompt-enhancer 的 main 分支单文件版安装到当前用户的 DSH 全局技能目录。先确认实际执行宿主、用户和 dshHome，在技能目录外获取最新仓库，检查 install.sh 后运行 bash install.sh "<实际 dshHome>/skills" --update，把括号内的路径替换为真实路径。若无法运行 Bash，先把旧的同名目录备份到扫描目录外，再新建 threejs-prompt-enhancer 目录，只复制仓库根目录的 SKILL.md。核对安装文件与仓库逐字节一致，包含 01 至 08 章和文件尾标记。检查项目级同名旧版是否遮蔽全局版，若有请报告位置。不要安装 references、第三方插件或改动模型配置。报告安装路径、备份位置和实际验证结果。
 
-## 内容索引
+## 手动安装及回退
 
-|场景|专业参考|示例产出|
-|---|---|---|
-|从图或视频拆镜头|[运镜与取景](references/direction.md)|从占屏比例计算距离，区分变焦和推进，处理竖屏裁切|
-|产品、建筑、机械|[几何与光照](references/surfaces.md)|像素预算、PBR 配方、阴影纹素密度、GLB 骨架与资源|
-|水面、烟、粒子、能量|[Shader 与 VFX](references/effects.md)|双相流场、深度软化、体积积分、拖尾翻面、HDR 异常|
-|物理、人物、操控|[动画与交互](references/motion.md)|时间步、骨骼相位、接触事件、射线拾取、暂停与重置|
-|性能与离线交付|[渲染管线](references/runtime.md)|WebGL 与 WebGPU 的不同做法、后处理顺序、GPU 内存估算、帧时定位|
-|画面不对或需要迭代|[视觉复盘与完整示例](references/review.md)|控制变量、对比帧、问题归因和最小修复|
-
-## Linux / Docker 手动安装
-
-在 DSH 实际执行宿主操作，确保目标目录持久化。联网时先在技能扫描目录以外克隆，离线时直接解压 ZIP。以下命令需要 Bash 和常见 GNU 文件工具。
+Linux / Docker 使用 DSH 实际执行用户，在技能扫描目录外获取全新源码。已有旧版克隆时请更新到最新 main 或换空目录。离线包解压后进入解压目录，跳过 git clone。脚本需要 Bash、GNU 文件工具和 diffutils，不联网。
 
 ```bash
 git clone --depth 1 https://github.com/xbl916/threejs-prompt-enhancer.git
 cd threejs-prompt-enhancer
-# 用户级示例。自定义 dshHome 时请替换下面的路径。
+# 用户级示例。若自定义 dshHome，替换为真实的 skills 目录
 bash install.sh "$HOME/.dsh/skills" --update
 ```
 
-仅当前项目使用时改为在**目标项目根目录**运行 `bash /仓库绝对路径/install.sh`。有旧版时用 `bash /仓库绝对路径/install.sh "$PWD/.dsh/skills" --update`。两种范围选一个即可。
+- 仅当前项目安装时，在项目根目录运行 `bash /仓库绝对路径/install.sh "$PWD/.dsh/skills" --update`。项目级与用户级选一个。容器内确认目录已持久化。
+- 路径参数指向技能根，脚本自动追加 `threejs-prompt-enhancer/SKILL.md`。相同内容跳过，不传 `--update` 时遇到不同内容会停止。升级将旧目录连同原来的 references 和自定义文件一起移到扫描目录上一级的 `threejs-backup.*/`，不会把旧附件重新装回去。
+- 手动复制时，确保技能目录下只有一个 SKILL.md。回退时将新版移出扫描目录，然后把备份下的原同名文件夹移回。卸载只需移出该技能目录。
+- 在目标项目新开会话。若加载的仍为多文件版，先核对项目级同名项、执行宿主和容器挂载，再视情况重启 DSH。参见 [DSH rc.3 加载源码](https://github.com/deepseek-ai/deepseek-harness/blob/6ad8a335721917716107748dce832d918432e839/packages/skill/skill/src/index.ts#L185-L230)。
 
-- 脚本不联网，只安装七份 Markdown 文件。内容一致则跳过，不传 `--update` 时拒绝替换不同内容。升级将整个旧目录移至技能根目录的上一级 threejs-backup.* 下，额外自定义文件请从备份中按需合并。回退时将新版移出扫描目录，再将备份内同名目录移回。卸载只需移出同名技能目录。
-- 目录结构为 `<技能根>/threejs-prompt-enhancer/SKILL.md` 与 `<技能根>/threejs-prompt-enhancer/references/*.md`。不要嵌套两层仓库名，不要安装到 node_modules。容器内使用 DSH 实际用户。
-- 在项目中新开会话。项目级同名项可能覆盖用户级，检查工具记录中的来源路径和本地读取权限。若无刷新，按需重新启动 DSH。参见 [DSH 技能发现文档](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/skills.zh.md)。
+## 验证正文是否完整
 
-## 确认专业参考生效
+把下面两行放在同一条新的 DSH 消息中。
 
-> 调用 threejs-prompt-enhancer，详细模式。固定镜头拍 8 秒循环的海浪和贴着礁石的薄雾，单 HTML 完全离线。只给中文提示词，写清法线、循环、雾的交界和低档降级。
+```text
+/threejs-prompt-enhancer
+只做加载自检。仅根据本次注入的技能正文，分别列出编号章节的完整标题、最后一章第 5 条的首句和文件末尾的 HTML 注释。不要调用 read、shell 或联网工具。不可见的内容请标为未见。
+```
 
-在 DSH 工具记录中检查是否加载本技能并读取 effects.md 等相关文件。输出应解释怎样让位移和法线同相、如何在 8 秒闭环、深度差如何处理岸边硬切、低档保留什么。只列出 Shader、Bloom 等名词不算通过。模型可能凭自身知识答对，确认加载以实际工具记录为准。
+应看到八个标题，末尾注释为 `<!-- threejs-prompt-enhancer:single-file:end -->`。这项测试用于检查模型能否看到结尾。文件是否完整要用 cmp 或哈希核对。如果文件正确但模型看不到结尾，检查实际加载路径、工具返回长度与上下文压缩记录。不要仅凭模型回答认定安装成功。
+
+## 内置章节
+
+|编号|主题|重点|
+|---|---|---|
+|01|运镜与取景|从占屏比例计算距离，区分变焦和推进，处理竖屏裁切|
+|02|几何与光照|像素预算、PBR 配方、阴影纹素密度、GLB 骨架与资源|
+|03|Shader 与 VFX|双相流场、深度软化、体积积分、拖尾翻面、HDR 异常|
+|04|渲染管线|后端兼容、后处理顺序、GPU 内存估算、帧时定位|
+|05|动画与交互|时间步、骨骼相位、接触事件、拾取、暂停与重置|
+|06|视觉复盘|控制变量、对比帧、问题归因和最小修复|
+|07|专项技术|资产压缩与导出、标签、XR、空间坐标、音频响应、R3F、部署|
+|08|测试与证据|画布检测、状态回执、截图比对、自动试玩与证据核验|
+
 
 ## 试用
 
@@ -65,6 +72,27 @@ bash install.sh "$HOME/.dsh/skills" --update
 | 参考这个无法访问的视频链接 | 请求关键帧或文字描述，不声称已观看 |
 
 技能本身不包含 Three.js 库或视频解码器。生成提示词无需本地 Three.js。真正制作离线 HTML 时，编码环境需要有可内联的库文件。参考图与视频分析取决于宿主能提供的帧及模型视觉能力。
+
+## 上游复核范围与未移植的功能
+
+本项目把适用于中文提示词的做法写成独立说明。以下是核对的上游版本，链接固定到对应提交。范围限于相关技能与配套实现，未对所有仓库做穷尽审计，未运行上游脚本。
+
+- [CloudAI-X/threejs-skills · bf10113d](https://github.com/CloudAI-X/threejs-skills/tree/bf10113d5eacc3cbf3332c3e9f0dd55ffe70b146/skills) 核对 18 个技能入口。上一轮遗漏的方向包括资产管线、导出、标签、R3F、WebXR、音频和物理专项。以技术要求和常见失误的形式补入第 07 章。
+- [majidmanzarpour/threejs-game-skills · def2d5b2](https://github.com/majidmanzarpour/threejs-game-skills/tree/def2d5b2525bde4cfc1a4f4be33049f7a09c60c9/skills) 补查脚手架、测试模板、检查脚本与清单。把适用的验收方法写入第 08 章。
+- [cesartevisual/threejs-skills · b7d31cb4](https://github.com/cesartevisual/threejs-skills/tree/b7d31cb4a05806ace4143fb33f840e51fc871827/skills) 核对 26 个技能入口及其中链接的 8 份参考资料，补充部署、可访问性、空间数据、版本迁移和解码器交付。没有引入外部建模工具。
+- [marcmarti9/agentit · 61618934](https://github.com/marcmarti9/agentit/tree/616189340168e7589b2603853bcf701305daf108/skills/threejs-spatial-experiences) 核对空间体验技能，补充游览返回、焦点恢复与非三维降级。未引入整个 Agentit 工作流。
+- [devenkhatri/everything-claude-code · 7dfdbe0b](https://github.com/devenkhatri/everything-claude-code/tree/7dfdbe0b1704a79669a6e24e2dbe76433caf5795/skills/prompt-optimizer) 核对通用提示词优化技能，吸收任务范围、缺失条件和交付检查。未引入 ECC 安装、自动化钩子或模型选择器。
+
+### 脚本和模板的边界
+
+|上游文件|实际用途|单文件版如何处理|
+|---|---|---|
+|[inspect-threejs-canvas.mjs](https://github.com/majidmanzarpour/threejs-game-skills/blob/def2d5b2525bde4cfc1a4f4be33049f7a09c60c9/skills/threejs-qa-release/scripts/inspect-threejs-canvas.mjs)|借助 Playwright 与 pngjs 截图、检查像素与预算|写入状态准备和画布判定原则，未内置浏览器或自动截图程序|
+|[check_evidence.py](https://github.com/majidmanzarpour/threejs-game-skills/blob/def2d5b2525bde4cfc1a4f4be33049f7a09c60c9/skills/threejs-game-director/scripts/check_evidence.py)|按清单核对批次、状态、视口和证据文件|写入本轮证据匹配规则，不把文件存在视为视觉达标|
+|[create_threejs_game.py](https://github.com/majidmanzarpour/threejs-game-skills/blob/def2d5b2525bde4cfc1a4f4be33049f7a09c60c9/skills/threejs-gameplay-systems/scripts/create_threejs_game.py)|复制 Vite 游戏项目模板|不自动创建多文件工程，保留单 HTML 默认交付|
+|[自动试玩](https://github.com/majidmanzarpour/threejs-game-skills/blob/def2d5b2525bde4cfc1a4f4be33049f7a09c60c9/skills/threejs-gameplay-systems/assets/threejs-vite-game/tests/bot-playtest.template.ts) 和 [视觉回归](https://github.com/majidmanzarpour/threejs-game-skills/blob/def2d5b2525bde4cfc1a4f4be33049f7a09c60c9/skills/threejs-gameplay-systems/assets/threejs-vite-game/tests/visual-regression.template.ts)|项目测试接口、可重复输入、截图比较|提供测试设计，具体执行依赖目标工程和本地工具|
+|凭据探测、Tripo、Gemini、ElevenLabs 客户端|读取环境配置或调用外部生成服务|全部排除，不探测密钥，不上传素材|
+|上游维护用校验器、安装器与 VFX TypeScript 包|检查上游自己的目录规范、安装多个技能、提供可复用实现|不随技能安装。仓库内的 install.sh 只处理本技能的本地安装|
 
 ## 设计参考
 

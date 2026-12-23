@@ -9,11 +9,15 @@ if [ "$#" -gt 2 ] || { [ "${2:-}" != "" ] && [ "${2:-}" != "--update" ]; }; then
   exit 2
 fi
 case "$root" in /*) ;; *) root="$PWD/$root";; esac
-files=(SKILL.md references/{direction,surfaces,effects,runtime,motion,review}.md)
+files=(SKILL.md)
 for f in "${files[@]}"; do
   [ -f "$src/$f" ] && [ -s "$src/$f" ] && [ ! -L "$src/$f" ] || { echo "无效源文件 $f" >&2; exit 1; }
 done
 grep -qx "name: $name" "$src/SKILL.md"
+for n in 01 02 03 04 05 06 07 08; do
+  grep -q "^# $n · " "$src/SKILL.md" || { echo "缺少章节 $n" >&2; exit 1; }
+done
+grep -Fxq '<!-- threejs-prompt-enhancer:single-file:end -->' "$src/SKILL.md" || { echo '文件不完整' >&2; exit 1; }
 mkdir -p "$root"
 root=$(cd "$root" && pwd -P)
 dest="$root/$name"
@@ -26,7 +30,6 @@ cleanup() {
   if [ -d "$tmp" ]; then rm -rf -- "$tmp"; fi
 }
 trap cleanup EXIT
-mkdir "$tmp/references"
 for f in "${files[@]}"; do
   cp "$src/$f" "$tmp/$f"
   cmp "$src/$f" "$tmp/$f"
