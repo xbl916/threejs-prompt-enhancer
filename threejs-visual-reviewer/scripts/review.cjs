@@ -18,7 +18,7 @@ function validate(plan) {
   for(const s of plan) {
     assert(valid(s.id)&&!ids.has(s.id),'invalid/duplicate capture id');
     ids.add(s.id);
-    assert(Object.keys(s).every(k=>['id','viewport','mobile','selector','seed','state','time','steps','waitMs','tolerance','maxDiff'].includes(k)),'unknown capture option');
+    assert(Object.keys(s).every(k=>['id','viewport','mobile','selector','seed','state','time','steps','waitMs','stopAfterFrames','tolerance','maxDiff'].includes(k)),'unknown capture option');
     assert(s.mobile===undefined||typeof s.mobile==='boolean');
     s.viewport??=s.mobile?{width:390,height:844}:{width:1280,height:720};
     for(const n of [s.viewport.width,s.viewport.height]) assert(Number.isInteger(n)&&range(n,64,4096));
@@ -27,6 +27,8 @@ function validate(plan) {
     assert(s.time==null||range(s.time,0,1e7));
     assert(range(s.waitMs??350,0,10000)&&range(s.maxDiff??0.01,0,1)&&range(s.tolerance??20,0,255));
     assert(s.selector===undefined||typeof s.selector==='string');
+    if(s.stopAfterFrames!=null) assert(Number.isInteger(s.stopAfterFrames)&&range(s.stopAfterFrames,1,600)&&
+      s.steps==null&&s.time==null&&s.state==null&&s.seed==null,'frame limit only supports static inspection');
     if(s.steps!=null) {
       assert(Array.isArray(s.steps)&&s.steps.length>0&&s.steps.length<=40&&s.time==null,'invalid steps or conflicting seek');
       assert(s.steps.some(step=>step.expect),'playback requires an assertion');
@@ -47,8 +49,18 @@ function validate(plan) {
 async function capture(context,s,run,source,base) {
   const {id}=s,selector=s.selector??'canvas',out=path.join(run.dir,id);
   const page=await context.newPage();
-  page.setDefaultTimeout(10000);
-  const r={runId:run.id,spec:s,errors:[],hashes:{},log:[],ok:false};
+  const limited=s.stopAfterFrames!=null;
+  page.setDefaultTimeout(limited?90000:10000);
+  if(limited) await page.addInitScript(limit=>{
+    const request=window.requestAnimationFrame.bind(window);
+    let last,frames=0;
+    window.requestAnimationFrame=cb=>request(t=>{
+      if(t!==last){last=t;frames++}
+      if(frames<=limit) cb(t);
+      if(frames===limit) window.__reviewFramesReady=true;
+    });
+  },s.stopAfterFrames);
+  const r={runId:run.id,spec:s,state:s.state??null,time:s.time??null,errors:[],hashes:{},log:[],ok:false};
   const error=e=>{if(r.errors.length<20)r.errors.push(String(e).slice(0,600))};
   const write=(suffix,data)=>{fs.writeFileSync(out+suffix,data);r.hashes[suffix]=digest(data)};
   page.on('pageerror',e=>error(e.message));
@@ -72,10 +84,14 @@ async function capture(context,s,run,source,base) {
   let timer;
   try {
     const work=async()=>{
-      await page.goto(source.url,{waitUntil:'load',timeout:15000});
+      await page.goto(source.url,{waitUntil:'load',timeout:limited?120000:15000});
       const canvas=page.locator(selector).first();
-      await canvas.waitFor({state:'visible',timeout:5000});
-      await prepare(page,s);
+      await canvas.waitFor({state:'visible',timeout:limited?90000:5000});
+      if(limited)await page.waitForFunction(()=>window.__reviewFramesReady===true,null,{polling:100});
+      if(limited){
+        await page.evaluate(async()=>{await document.fonts.ready});
+        await new Promise(resolve=>setTimeout(resolve,s.waitMs??350));
+      }else await prepare(page,s);
       r.state=s.state??null;r.time=s.time??null;
       if(s.steps) await play(page,s.steps,r.log);
       r.gpu=await readGpuInfo(page,selector);
@@ -126,7 +142,7 @@ async function capture(context,s,run,source,base) {
         if(!r.diff.ok)error('visual change exceeds tolerance');
       }
     };
-    await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('capture timed out')),45000)})]);
+    await Promise.race([work(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('capture timed out')),limited?240000:45000)})]);
   } catch(e) {
     error(e.message);
     if(!r.hashes['.png']) {

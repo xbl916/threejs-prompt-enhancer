@@ -15,7 +15,7 @@ for f in "${files[@]}"; do
 done
 grep -qx "name: $name" "$src/SKILL.md"
 mapfile -t chapters < <(grep -E '^# [0-9]+ · .+' "$src/SKILL.md")
-[[ ${#chapters[@]} == 22 ]] || { echo "应有 22 章" >&2; exit 1; }
+[[ ${#chapters[@]} == 26 ]] || { echo "应有 26 章" >&2; exit 1; }
 for i in "${!chapters[@]}"; do
   printf -v n '%02d' "$((i+1))"
   [[ ${chapters[i]} == "# $n · "* ]] || { echo "章节顺序异常 $n" >&2; exit 1; }

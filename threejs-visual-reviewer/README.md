@@ -28,6 +28,84 @@ node "$R/scripts/selftest.cjs"
 
 已有同名目录内容一致且自检通过时跳过，不同版本用 --update 在技能根的上一级备份。回退时将新版移出技能目录并恢复旧目录。安装测试不改变 DSH 或 vLLM 配置。Docker 请持久化技能根及浏览器缓存，或使用容器内已有的 Chromium。若依赖库缺失，依据启动错误核对浏览器及系统依赖。无可用 GPU 时可单次设置 REVIEW_SOFTWARE=1 请求软件渲染，只对可信本地内容使用。每次更换容器后重新自检。
 
+## 工作流管理与阶段验收
+
+适用于可信、自包含 HTML 的分阶段开发，Node.js 20+，用已安装的浏览器和本地视觉模型，不添加推理服务。只评审现成作品可直接跳到下方单轮检查。单一执行者顺序操作，不要并发修改同一个工作区。下列路径均相对项目，ROOT 是原技能父目录。脚本不替你建模、写提示词或生成审美结论。
+
+### 1. 建档
+
+先自行编写 plan.json。下面以一个核心模块演示最短完整流程。多模块在 modules 内追加对象，按依赖排序，后项可用 "needs":["seat"] 指定需要已回装的前项。用英文、数字、下划线和短横线组成 ID，开头用字母或数字，最长 63 位，模块不要取名 final。模块数、视图和判断标准由任务决定。
+
+```json
+{
+  "master":"展示一把木质方凳，保留四腿之间的负空间",
+  "contract":"米制、Y 向上，平台顶面为零，凳子根节点命名为 seat",
+  "modules":[{
+    "id":"seat","brief":"独立制作四腿与座面，检查承重和连接",
+    "solo":{"goal":"座面厚度和四腿间隙清晰","views":["main"],
+      "rules":{"dimensions":[{"object":"seat","axis":"x","min":1.2,"max":1.3}]}},
+    "join":{"goal":"脚底和平台贴合，座面颜色保留","views":["main"]}
+  }],
+  "final":{"goal":"确认最终文件中的完整构图和方凳","views":["main"]}
+}
+```
+
+rules 使用下文场景检查的通用配置，按阶段分别声明。默认检查 scene，正常项目需提供下文的调试接口。纯二维等无网格任务可在相应阶段写 "skip":"纯 Canvas 2D，没有三维网格" 并记录替代证据，不得同时声明 rules。需要动态采样时用 rules.motion 并提供 seek。其他几何检查默认冻结动画，画面取证另跑。计划一经初始化不再修改，变更需求时保留旧档，使用新的 W。
+
+```bash
+R="${ROOT:?请设置技能父目录}/threejs-visual-reviewer"
+W="$PWD/work-01"
+wf() { node "$R/scripts/workflow.cjs" "$@"; }
+wf init "$W" plan.json
+wf status "$W"
+```
+
+逐个补完 W/模块ID/PROMPT.md 的所有占位，写清该模块脱离总图也必须达到的效果、形成方法、失败征兆和复测条件。将正式实现保存为同目录 source.js。由开发者或 DSH 将该文件内容逐字内嵌到独立预览、该模块的回装页和最终 HTML，含末尾换行。允许用构建器生成这个文件再内嵌。必须真实调用同一实现，不能藏在注释里。脚本只检查文本存在，需人工核实运行路径。外部资源项目、改写源码的打包流程或只允许一个工作文件时，改用原截图流程并手工对照同样的阶段要求。
+
+### 2. 采集与看图
+
+准备实际可打开的预览和 shots.json，例如 `[{"id":"main","viewport":{"width":960,"height":600}}]`。views 只指定必拍 ID，改 ID 不会移动镜头。需要多角度时按后文的状态接口、实际操作和关键时间取景。可为各阶段分别写计划。独立和回装页必须不同，保留每一阶段的 HTML 文件路径和内容，后续总装另存文件。
+
+```bash
+wf capture "$W" seat.solo s1 preview.html shots.json
+```
+
+检查 W/runs/s1 下的 snapshot.html、模块快照、images、audit 和 decision.json。采集调用 review.cjs 和 scene-inspector.cjs，自动初始化 images/art.json，无需再运行 art init。运行错误返回 1，场景检查失败或未知返回 2，均要检查现场。只有成功取证后才可评审。每次重做换新批次，首次记录不覆盖。
+
+1. 用 read_image 实际查看 images 中计划要求的 PNG。按照下文 art.cjs 规则填写每项 focus、region、observation、result 和失败时的 repair。
+2. 检查 audit/audit.json 内适用项及警告。填写 decision.json，保留 goal，observation 写与任务对应的可见事实，preserve 写要保护的特征，limits 写警告依据与未覆盖范围，result 为 pass、fail 或 unseen。无显式检查项或使用 skip 时 limits 也要填写。未证实的关键目标不能通过。
+3. 失败先修复，再用新批次重拍。保存每轮材料。通过后才执行 accept。每条 capture 和下一条 accept 之间均需重复上面的看图和填表过程。
+
+```bash
+wf accept "$W" s1
+wf capture "$W" seat.join s2 integrated-seat.html shots.json
+# 看图并填写 s2 的两份记录
+wf accept "$W" s2
+# 对其余模块依次完成 solo 与 join，再打包
+wf capture "$W" final release1 dist/index.html shots.json
+# 看图并填写 release1 的两份记录
+wf accept "$W" release1
+wf verify "$W"
+```
+
+status 给出进度和下一项，verify 在当前全部有效时返回 0，未完成返回 2，操作或文件错误返回 1。验收时核对当前代码、任务书、页面、上游批次、图像、读图记录和适用的几何结果。代码变化会令旧结论失效，按依赖重做。某轮修复失败不会自动删除已验收的旧版本。保留旧文件再决定是否恢复。人工同时检查未登记的着色器、资源、共享依赖和最终离线打开方式。状态文件是本地进度记录，不能抵御人为伪造，也不能证明视觉质量。
+
+### 单轮验收与慢速静态取证
+
+对旧项目可单独运行下列流程，批次目录要新建。使用本版脚本重新生成报告，旧几何报告没有 htmlHash。两个工具须读取同一份 HTML。遇到退出码非零要查看报告，不要让 shell 提前跳过后续诊断。
+
+```bash
+node "$R/scripts/review.cjs" --html index.html --out run1/images --plan shots.json
+node "$R/scripts/art.cjs" init run1/images
+# 实际看图并填写 run1/images/art.json
+node "$R/scripts/scene-inspector.cjs" --html index.html --out run1/audit --freeze
+node "$R/scripts/stage.cjs" index.html run1
+```
+
+stage 返回 0 表示本批已有的图像和检查记录通过，2 为失败、未决或证据不完整，1 为调用错误。只有使用 --profile train 生成的旧专项报告才给 stage 追加 train。单轮没有总体计划，无法判断漏拍、检查覆盖率或独立预览质量。适用时通过完整工作流指定必拍项。
+
+对于持续 requestAnimationFrame 且本机渲染很慢的可信页面，可在 shots.json 的机位项加入 "stopAfterFrames":2，按浏览器动画回调的时间戳截停，仅用于静态诊断。可选 1 至 600，不与状态、时间、种子、输入步骤同用。该模式等待上限为 240 秒，不能保证是完整首帧，不能暂停定时器或证明动画正常。若页面不使用该回调或仍在加载，改用普通流程或页面自身接口。
+
 ## 双版本对照
 
 当用户要求造型变体、同模换色、重新布光或其他可见变化时使用。单件审查沿用 art.cjs。只需外观保持不变时走原有 --baseline。不要跨设计套用像素阈值。无需新依赖或模型 API。
@@ -137,7 +215,7 @@ node "$R/scripts/review.cjs" --url http://127.0.0.1:5173/ --plan "$R/example.jso
 - 状态接口放在 window.__THREE_GAME_TEST_HOOKS__。seed(n) 应重置场景使用的随机源和已有随机实例。setState(name) 等资源和状态就绪后返回 {state:name}。setPausedForScreenshot(true) 冻结模拟但保持绘制。seek(seconds) 设置绝对时间、刷新动画与最终帧并返回 {time:seconds}。可另给 hideDebugUi(true)。均可异步。未实现的能力不能用假回执代替。
 - 只要指定 seed、state 或 time，静态截图都需要暂停接口。输入回放保持模拟运行，不能与 time 同用。步骤支持 keys、click、tap、drag:[x1,y1,x2,y2]、wait:true 配合 ms。坐标为视口 CSS 像素。tap 需 mobile:true。每组步骤至少一个 expect，读取 window.__THREE_GAME_DIAGNOSTICS__ 中的点分字段，支持 eq、gte、lte 和相对初始值的 changed。断言优先用数值或布尔值，避免对动画帧号做无意义的断言。
 - 可把 renderer.info.render 的 calls、triangles 和 renderer.info.memory 的 geometries、textures 写到 diagnostics 的 renderer 对象，作为预算提示。不要将整个 WebGLRenderer、循环引用或敏感内容放入诊断。多 pass 应先按逻辑帧汇总。没有接入时预算为 null。
-- selector 可指定目标画布，默认取第一个 canvas，请用唯一的 CSS 选择器。每轮最多 32 个视图，单个视图最长约 45 秒。建议先用 2–4 个实际有区分度的状态。
+- selector 可指定目标画布，默认取第一个 canvas，请用唯一的 CSS 选择器。每轮最多 32 个视图，普通视图最长约 45 秒（静态截停模式见上文）。建议先用 2–4 个实际有区分度的状态。
 
 ```bash
 node "$R/scripts/review.cjs" --html index.html --plan plan.json --out review-runs/base

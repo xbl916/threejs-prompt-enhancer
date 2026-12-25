@@ -76,7 +76,7 @@ async function main(){
   const saved=path.join(__dirname,'../.chromium-path');
   const executablePath=process.env.REVIEW_CHROMIUM||(fs.existsSync(saved)?fs.readFileSync(saved,'utf8').trim():undefined);
   const browser=await chromium.launch({executablePath,args:process.env.REVIEW_SOFTWARE==='1'?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});
-  const report={version:1,html:path.basename(args.html),profile:args.profile,config,findings:[],errors:[],browser:browser.version()};
+  const report={version:1,htmlHash:require('./evidence.cjs').digest(fs.readFileSync(args.html)),html:path.basename(args.html),profile:args.profile,config,findings:[],errors:[],browser:browser.version()};
   try{
     const p=await browser.newPage({viewport:{width:960,height:600},serviceWorkers:'block'});
     p.on('pageerror',e=>report.errors.push(e.message));
