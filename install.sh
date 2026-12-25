@@ -14,7 +14,7 @@ for f in "${files[@]}"; do
   [ -f "$src/$f" ] && [ -s "$src/$f" ] && [ ! -L "$src/$f" ] || { echo "无效源文件 $f" >&2; exit 1; }
 done
 grep -qx "name: $name" "$src/SKILL.md"
-for n in 01 02 03 04 05 06 07 08 09 10 11 12; do
+for n in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18; do
   grep -q "^# $n · " "$src/SKILL.md" || { echo "缺少章节 $n" >&2; exit 1; }
 done
 grep -Fxq '<!-- threejs-prompt-enhancer:single-file:end -->' "$src/SKILL.md" || { echo '文件不完整' >&2; exit 1; }

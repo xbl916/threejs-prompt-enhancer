@@ -11,7 +11,7 @@ root=$(cd "$1" && pwd -P)
 dest="$root/$name"
 case "$src/" in "$dest/"*) echo '请从技能目录外的仓库安装' >&2; exit 1;; esac
 [[ ! -L "$dest" ]] || { echo '目标是符号链接，停止安装' >&2; exit 1; }
-files=(SKILL.md README.md package.json package-lock.json example.json LICENSE.upstream scripts/{review,metrics,regression,evidence,art,selftest}.cjs)
+files=(SKILL.md README.md package.json package-lock.json example.json LICENSE.upstream scripts/{review,metrics,regression,evidence,art,scene-inspector,geometry-audit,spatial-audit,material-audit,render-audit,motion-audit,camera-planner,selftest}.cjs)
 same=1
 for f in "${files[@]}"; do
   [[ -s "$src/$f" && ! -L "$src/$f" ]] || { echo "缺少文件 $f" >&2; exit 1; }

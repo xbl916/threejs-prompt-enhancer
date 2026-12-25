@@ -28,6 +28,60 @@ node "$R/scripts/selftest.cjs"
 
 已有同名目录内容一致且自检通过时跳过，不同版本用 --update 在技能根的上一级备份。回退时将新版移出技能目录并恢复旧目录。安装测试不改变 DSH 或 vLLM 配置。Docker 请持久化技能根及浏览器缓存，或使用容器内已有的 Chromium。若依赖库缺失，依据启动错误核对浏览器及系统依赖。无可用 GPU 时可单次设置 REVIEW_SOFTWARE=1 请求软件渲染，只对可信本地内容使用。每次更换容器后重新自检。
 
+## 场景检查和六向取景
+
+在项目目录运行。仅对可信、本地、所有资源已内联的 HTML 使用。脚本在独立 Chromium 页里读取场景，拦截其他文件和网络请求。没有推理 API。日常项目、相对资源或 HTTP 页面仍可走原有 review.cjs。脚本不会改写源文件，检查期间会在临时页面中改变相机或运动状态。
+
+```bash
+R="${ROOT:?请先设置实际技能父目录}/threejs-visual-reviewer"
+node "$R/scripts/scene-inspector.cjs" --html ./index.html --out audit/first
+# 有规则和主角时，用新的目录复核
+node "$R/scripts/scene-inspector.cjs" --html ./index.html --out audit/second --config rules.json --shots
+```
+
+页面在**装配完成后**暴露对象。已有 APP._debug 或 __TERMINUS_DEBUG__ 可直接识别。新项目有选择地提供实际存在的字段，模块化 Three.js 在射线测试时需传 THREE。下例的 sampleAtSeconds 需替换为项目真实的绝对时间定位函数；没有时间接口就移除 seek 和配置中的 motion。
+
+```js
+cabinet.userData.audit = {id: 'cabinet', role: 'furniture'};
+window.__THREE_AUDIT__ = {
+  THREE, scene, camera, renderer, composer,
+  async seek(t) {
+    await sampleAtSeconds(t);
+    scene.updateMatrixWorld(true);
+  }
+};
+```
+
+规则仅引用唯一的 Object3D.name 或 userData.audit.id。重复或不存在的标识均不能匹配。role 仅辅助解释。按真实场景替换下面所有名称及数值。示例是一个 Y 向上的展示柜，柜脚接触平台，门洞沿 Z 方向检测，开启动作中抽查门和把手旁的固定立柱。可删去不需要的字段。
+
+```json
+{
+  "focus": "cabinet",
+  "dimensions": [{"object":"cabinet","axis":"y","min":1.8,"max":2.3}],
+  "contacts": [{"object":"foot","support":"base","tolerance":0.002}],
+  "clearances": [{"object":"fixedFrame","axis":"z","from":1,"to":0,"lanes":[-0.2,0,0.2],"floor":0.05,"height":1.7,"step":0.01}],
+  "motion": {"times":[0,0.25,0.5,0.75,1],"pairs":[["slidingDoor","post"]]}
+}
+```
+
+- 坐标、尺寸、容差都用场景世界单位，时间为秒。dimensions 测世界轴对齐框的轴跨度。contacts 检查 XZ 投影相交与竖直间距，适于水平支承。斜面、凹面和旋转件需剖面复查。clearances 在各横向位置按高度采样，从 from 射向 to；沿 z 时 lanes 为 x，沿 x 时为 z。射线依赖材质面朝向，目标应只含需要检查的表面。motion 与 clearances 分开检测，需检查开态净空时让页面在该状态初始化或单独加载预览。motion 只标记采样时刻的包围盒重叠，不证明发生实体碰撞。
+- 可选 --freeze 仅用于在脚本初始化阶段完成装配的静态诊断，临时禁止 requestAnimationFrame，不能同时跑 motion，也不能替代正常运行测试。可选 REVIEW_SOFTWARE=1 使用软件渲染排错。不要用它判断目标设备性能。
+- audit.json 存放检查项、选择的对象、原始数值、错误和范围。cameras.json 是候选机位，不是 review.cjs 的 --plan 文件。focus 指定唯一可见主体后，透视相机按世界包围球规划六向取景，--shots 才实际导出辅助 PNG。只导出 WebGL 画布，可能被地面、屋顶或父级相机变换遮挡。带运动采样时取景为采样结束状态。正式视觉记录仍使用独立的 review.cjs 批次及 art.cjs。
+- 输出目录必须全新。退出码 0 表示没有报告 FAIL 和 UNKNOWN，可能含 WARN；1 为运行、参数或写入错误；2 为场景中有 FAIL；3 为存在 UNKNOWN 且无 FAIL。未声明的约束不计入结果。不要把缺少检测对象或没有 composer 当作所有检查都通过。
+- 旧电车复测可加 --profile train，限 X 沿轨道、Y 向上、Z 横向且中心为零、米制、含原 APP.doors 和对应命名组的两台转向架样例。测量 8 个车轮静态三角面与轨顶横向位置的关系，按截面采样估计轮缘水平间隙。测开门中心线的最长无阻挡段，rawHeight 保留单点命中，filteredHeight 忽略孤立采样并另报 WARN。minDoorHeight 默认 1.8 是该实验用假设，可在规则中修改，不是铁路标准。门扇位移按旧模型行程采样，真实按键和连续碰撞需另测。
+
+|文件|主要证据与边界|
+|---|---|
+|scene-inspector.cjs|CLI、页面适配、层级路径、矩阵、实例、结果分级，运行其余六个模块|
+|geometry-audit.cjs|顶点、索引、退化面、法线与保留 Shape 参数的轮廓相交。不能恢复已烘焙的洞口，不做任意网格全局自交证明|
+|spatial-audit.cjs|尺寸、支承、净空射线和旧电车截面，依赖世界坐标与明确约束|
+|material-audit.cjs|UV、贴图、透明写深度等风险，平铺与特效按材质用途复核|
+|render-audit.cjs|灯光阴影、可见 pass 与临时探测的一次 composer 绘制，识别深度覆盖着色器与缺失深度附件组合，需复查自定义替代方案|
+|motion-audit.cjs|项目 seek 采样及运动包围盒预警，旧电车额外检查开门净空和饰条遮挡|
+|camera-planner.cjs|按实际主角、透视视角和画幅生成候选机位，检查近远裁剪风险|
+
+检查基于 CPU 可见的几何与已暴露接口。蒙皮、着色器顶点位移、透明裁切、复杂实例与异步资源可能需要项目专用适配。自动检测不承担美术评价。已安装后执行 npm test 会用小型正反例覆盖新旧工具，无需下载用户实验文件。
+
 ## 不改页面即可用的检查
 
 在作品目录执行。R 是上面的技能绝对路径。输出目录必须不存在，省略 --out 会在 review-runs 下创建唯一目录。

@@ -58,5 +58,51 @@ try {
   </script>`);
   write('gl.json',JSON.stringify([{id:'webgl',waitMs:20}]));
   check(true,'--html','gl.html','--plan','gl.json','--out','gl');
+  // Tiny in-page fixtures exercise the CLI, serialization and negative cases.
+  const fixture=`<!doctype html><script>
+  const point=(x,y,z)=>({toArray:()=>[x,y,z]});
+  const box=(y)=>({clone(){return this},applyMatrix4(){return this},isEmpty(){return false},min:point(0,y,0),max:point(1,y+1,1)});
+  const pos={count:3,getX:i=>+(i===1),getY:i=>+(i===2),getZ:()=>0};
+  const scene={children:[],updateMatrixWorld(){},traverse(fn){this.children.forEach(fn)}};
+  function item(name,y){
+    const m={name,isMesh:true,visible:true,matrixWorld:{elements:[1]},updateWorldMatrix(){},traverse(fn){fn(this)},
+      geometry:{attributes:{position:pos},boundingBox:box(y)},material:{type:'test'}};
+    scene.children.push(m);return m;
+  }
+  const leaf=item('leaf',1),floor=item('floor',0);
+  window.__THREE_AUDIT__={scene,renderer:{render(){}},camera:{isPerspectiveCamera:true,aspect:1,fov:50,near:.1,far:100},
+   seek(t){leaf.geometry.boundingBox=box(1-t)}};
+  </script>`;
+  write('fixture.html',fixture);
+  const rules={focus:'leaf',contacts:[{object:'leaf',support:'floor',tolerance:0}],dimensions:[{object:'leaf',axis:'y',min:.99,max:1.01}],motion:{times:[0,.5],pairs:[['leaf','floor']]}};
+  function inspect(name,code,config){
+    write('rules.json',JSON.stringify(config));
+    const r=spawnSync(process.execPath,[path.join(__dirname,'scene-inspector.cjs'),'--html','fixture.html','--out',name,'--config','rules.json'],{cwd:tmp,encoding:'utf8',timeout:75000});
+    assert.equal(r.status,code,r.stderr+r.stdout);
+    return JSON.parse(fs.readFileSync(path.join(tmp,name,'audit.json'),'utf8'));
+  }
+  const ok=inspect('good',0,rules);
+  assert.equal(ok.views.length,6);assert.equal(ok.counts.PASS,2);
+  assert.equal(ok.motion[0].hit,false);assert.equal(ok.motion[1].hit,true);
+  assert(ok.findings.some(f=>f.code==='motion.possibleCollision'));
+  assert.equal(inspect('missing',3,{focus:'absent'}).counts.UNKNOWN,1);
+  write('fixture.html',fixture.replace('getX:i=>+(i===1)','getX:i=>NaN'));
+  const broken=inspect('broken',2,{dimensions:[{object:'leaf',axis:'x',min:2,max:3}]});
+  assert(broken.findings.some(f=>f.code==='geometry.nonfinite'));
+  assert(broken.findings.some(f=>f.code==='space.extent'&&f.status==='FAIL'));
+  const {modules,validate}=require('./scene-inspector.cjs');
+  assert.throws(()=>validate({motion:{times:[-1],pairs:[]}}));
+  const found=[];
+  const ctx={emit:(s,c)=>found.push(c),meshes:[{id:'test',o:{geometry:{attributes:{position:{count:3,getX:()=>0,getY:()=>0,getZ:()=>0}}},material:{map:{image:{width:1}}}}}]};
+  modules.materials(ctx);modules.geometry(ctx);
+  assert(found.includes('material.missingUV')&&found.includes('geometry.zeroArea'));
+  const rt={depthBuffer:false},sc={traverse(){},overrideMaterial:{fragmentShader:'varying float vViewZ;'}};
+  const renderer={getRenderTarget:()=>rt,render(){},setRenderTarget(){}};
+  const composer={render:()=>renderer.render(sc)};
+  modules.render({...ctx,d:{renderer,composer,scene:sc}});
+  assert(found.includes('render.depthPrepassNoDepth'));
+  found.length=0;rt.depthBuffer=true;modules.render({...ctx,d:{renderer,composer,scene:sc}});
+  assert(!found.includes('render.depthPrepassNoDepth'));
+  console.log('PASS scene audit CLI, geometry, materials, constraints, motion, camera and depth controls');
   console.log('PASS WebGL2, capture, keyboard, touch, baseline, changed pixels, blank, tamper, failed input');
 } finally {fs.rmSync(tmp,{recursive:true,force:true})}
