@@ -28,6 +28,25 @@ node "$R/scripts/selftest.cjs"
 
 已有同名目录内容一致且自检通过时跳过，不同版本用 --update 在技能根的上一级备份。回退时将新版移出技能目录并恢复旧目录。安装测试不改变 DSH 或 vLLM 配置。Docker 请持久化技能根及浏览器缓存，或使用容器内已有的 Chromium。若依赖库缺失，依据启动错误核对浏览器及系统依赖。无可用 GPU 时可单次设置 REVIEW_SOFTWARE=1 请求软件渲染，只对可信本地内容使用。每次更换容器后重新自检。
 
+## 双版本对照
+
+当用户要求造型变体、同模换色、重新布光或其他可见变化时使用。单件审查沿用 art.cjs。只需外观保持不变时走原有 --baseline。不要跨设计套用像素阈值。无需新依赖或模型 API。
+
+用 review.cjs 把两个版本分别拍到独立目录。选择可比较的截图，示例假定两个计划中都有 main 这个 id。R 指已安装的审查器目录，路径相对当前项目。先实际看两张图，记录各自的位置、轮廓或光色关系。下列命令之间需要编辑记录。
+
+```bash
+R="${ROOT:?请设置技能父目录}/threejs-visual-reviewer"
+node "$R/scripts/design.cjs" init pair.json runs/a main runs/b main
+# 填写 pair.json，再检查同一对图
+node "$R/scripts/design.cjs" check pair.json runs/a main runs/b main
+```
+
+保留 left 与 right 原样。keep 填共同约束，conditions 写机位、状态、灯光等可比条件与未锁定因素。leftFact、rightFact 分别写两图的可见事实。target 填要求变化的一个维度，changed 是实际观察到变化的维度数组，没有变化填 []。支持 structure 结构、layout 布局、motion 动作、surface 表面配色、lighting 光照、camera 取景、other 其他。reason 解释结论，result 选 pass、fail 或 unseen，失败时 repair 写要修哪里和如何复测。多个变化目标分别记录。不同视点或连续帧需另建文件。init 拒绝覆盖旧记录。
+
+例如同一把椅子要求改变支撑结构。若座面由蓝变红、腿的位置和形状未变，target 为 structure，changed 为 ["surface"]，应判 fail。若用户只要求改配色，同一证据在其余造型确实保持时可判 pass。若只看到座面，看不到腿，结构项填 unseen。即使目标变化成立，破坏必须保留的条件也应判 fail。
+
+check 返回 0 表示通过记录一致性检查，1 表示证据或记录有误，2 表示失败或未确认。脚本复核批次、截图及声明，拒绝把相同 PNG 或未记录目标变化的结果标为通过。不同 PNG 本身不能证明不同造型。该工具不自动识别物体，不给原创性打分，也不会读取历史项目。若通用场景检查没有任何 findings，只代表没有报告异常，仍需看图和按需配置对象规则。
+
 ## 场景检查和六向取景
 
 在项目目录运行。仅对可信、本地、所有资源已内联的 HTML 使用。脚本在独立 Chromium 页里读取场景，拦截其他文件和网络请求。没有推理 API。日常项目、相对资源或 HTTP 页面仍可走原有 review.cjs。脚本不会改写源文件，检查期间会在临时页面中改变相机或运动状态。

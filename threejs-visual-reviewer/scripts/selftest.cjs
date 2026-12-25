@@ -44,6 +44,39 @@ try {
   run(true,'ok.html','b','--baseline','a');
   write('changed.html',scene.replace('ffd069','88ccff'));
   assert.match(run(false,'changed.html','c','--baseline','a'),/visual change/);
+  // Real captures with controlled palette and outline changes. Judgments are fixtures.
+  write('shape.html',scene.replace('120,90','60,115'));
+  run(true,'changed.html','paint');
+  run(true,'shape.html','shape');
+  const {compare}=require('./design.cjs');
+  function pair(name,other){
+    const file=path.join(tmp,name+'.json');
+    const call=mode=>compare(mode,file,path.join(tmp,'a'),'still',path.join(tmp,other),'still');
+    call('init');
+    assert.throws(()=>call('init'),/EEXIST/);
+    assert.equal(call('check').result,'unseen');
+    const d=JSON.parse(fs.readFileSync(file,'utf8'));
+    const verify=()=>{fs.writeFileSync(file,JSON.stringify(d));return call('check')};
+    Object.assign(d,{keep:'背景与位置',conditions:'同视口同状态',target:'structure',
+      leftFact:'横向暖色矩形',rightFact:'横向冷色矩形',changed:['surface'],result:'pass',reason:'只改前景颜色'});
+    return {d,verify};
+  }
+  const paint=pair('palette','paint');
+  assert.throws(paint.verify,/not observed/);
+  paint.d.result='fail';
+  assert.throws(paint.verify,/missing repair/);
+  paint.d.repair='修改外轮廓';
+  assert.equal(paint.verify().result,'fail');
+  Object.assign(paint.d,{target:'surface',result:'pass',repair:''});
+  assert.equal(paint.verify().result,'pass');
+  paint.d.left.hash='bad';
+  assert.throws(paint.verify,/mismatch/);
+  const changed=pair('outline','shape');
+  Object.assign(changed.d,{changed:['structure'],rightFact:'纵向暖色矩形',reason:'宽高关系改变'});
+  assert.equal(changed.verify().result,'pass');
+  const same=pair('same','b');
+  assert.throws(same.verify,/identical PNG/);
+  console.log('PASS design comparison, palette vs structure, unchanged, unseen, mismatch and repair');
   write('bad.html','<canvas></canvas><script>console.error("bad scene")</script>');
   assert.match(check(false,'--html','bad.html','--out','d'),/uniform\/empty/);
   fs.appendFileSync(path.join(tmp,'a/still.png'),'tampered');

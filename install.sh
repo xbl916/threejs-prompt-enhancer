@@ -14,10 +14,13 @@ for f in "${files[@]}"; do
   [ -f "$src/$f" ] && [ -s "$src/$f" ] && [ ! -L "$src/$f" ] || { echo "无效源文件 $f" >&2; exit 1; }
 done
 grep -qx "name: $name" "$src/SKILL.md"
-for n in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18; do
-  grep -q "^# $n · " "$src/SKILL.md" || { echo "缺少章节 $n" >&2; exit 1; }
+mapfile -t chapters < <(grep -E '^# [0-9]+ · .+' "$src/SKILL.md")
+[[ ${#chapters[@]} == 22 ]] || { echo "应有 22 章" >&2; exit 1; }
+for i in "${!chapters[@]}"; do
+  printf -v n '%02d' "$((i+1))"
+  [[ ${chapters[i]} == "# $n · "* ]] || { echo "章节顺序异常 $n" >&2; exit 1; }
 done
-grep -Fxq '<!-- threejs-prompt-enhancer:single-file:end -->' "$src/SKILL.md" || { echo '文件不完整' >&2; exit 1; }
+tail -n 1 "$src/SKILL.md" | grep -Fxq '<!-- threejs-prompt-enhancer:single-file:end -->' || { echo '文件不完整' >&2; exit 1; }
 mkdir -p "$root"
 root=$(cd "$root" && pwd -P)
 dest="$root/$name"
