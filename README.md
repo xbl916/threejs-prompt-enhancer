@@ -7,6 +7,16 @@
 |[threejs-prompt-enhancer](SKILL.md)|把创意改成带镜头、材质、渲染和验收要求的中文提示词|根目录单个 SKILL.md|
 |[threejs-visual-reviewer](threejs-visual-reviewer/README.md)|浏览器截图、报错与空白检测、像素回归、模拟输入、证据检查、看图复盘|独立目录，Node.js 20+、Playwright、pngjs、Chromium|
 
+## 精细建模模式
+
+描述可见的目标即可，增强器会按题材组合第 09–12 章。审查器按需补看侧后方、树冠逆光、货架近景或灯光变化前后。只用增强器也能获得这些设计要求，不需要安装审查器。更新增强器运行根目录安装脚本，若要同步新版审查清单，两个安装脚本都要运行。
+
+|试用指令|判断增强是否到位|
+|---|---|
+|只扩写提示词。制作能绕到背面的屋顶花园，树下有修枝工具，绘本质感。|明确植物根部、树池承重、可见主枝、工具摆放和背面构造。不会擅自添加商店或雨夜。|
+|只扩写提示词。做一座林间溪谷沙盘，沟岸密林，桥面无遮挡。|给出针叶树轮廓变体、枝尖下垂、林窗、禁种区、草叶和水岸过渡。|
+|只扩写提示词。做写实的深夜小店，雨中能从街上看清里面卖什么，进店能看清机器。|有透窗视线、包装正侧印刷、设备接口、雨棚落点、灯源和积水的成对检查。|
+
 ## 复制给 DSH 同时安装
 
 > 从 https://github.com/xbl916/threejs-prompt-enhancer 取得 main 最新版到技能扫描目录以外，阅读根目录与 threejs-visual-reviewer/README.md。核实当前执行宿主与真实 dshHome，在其 skills 目录并列安装两个技能 threejs-prompt-enhancer 和 threejs-visual-reviewer。检查安装脚本，先执行仓库根目录 install.sh，再执行 threejs-visual-reviewer/install.sh，两者都用 bash，参数都是实际 skills 根目录及 --update。不要额外嵌套仓库名，不要装 references。审查器允许安装锁定 npm 依赖与 Playwright 无头 Chromium，已有可用的 Chromium 时优先设置 REVIEW_CHROMIUM 为其绝对路径。保持现有模型和 API 配置，禁止外发作品。确认浏览器及 WebGL2 自检通过，核对两个 SKILL.md 的实际路径与同名覆盖情况。分别报告已安装、已加载和已测试的项目，不能确认的写明原因。
@@ -55,11 +65,11 @@ bash threejs-visual-reviewer/install.sh "$ROOT" --update
 
 把一句创意、旧提示词、截图或可见视频帧，改写成可交给编码智能体的中文规格。默认只生成提示词，明确要求后才编码或迭代。使用当前模型，无需额外生成 API、密钥或 npm 包。
 
-**仅使用增强器时只安装 [SKILL.md](SKILL.md)。** 六篇专业原文已完整内嵌，另有两章专项补充。DSH 加载技能正文时即可获得这些内容，无需再发起六次文件读取。代价是每次载入正文都需要容纳整份文本。仓库内的 [references](references/) 仅保留为历史校对副本，修改技能以 SKILL.md 为准。
+**仅使用增强器时只安装 [SKILL.md](SKILL.md)。** 六篇专业原文已完整内嵌，另有六章专项补充。DSH 加载技能正文时即可获得这些内容，无需再发起六次文件读取。代价是每次载入正文都需要容纳整份文本。仓库内的 [references](references/) 仅保留为历史校对副本，修改技能以 SKILL.md 为准。
 
 ### 只安装或升级增强器
 
-> 请把 https://github.com/xbl916/threejs-prompt-enhancer 的 main 分支单文件版安装到当前用户的 DSH 全局技能目录。先确认实际执行宿主、用户和 dshHome，在技能目录外获取最新仓库，检查 install.sh 后运行 bash install.sh "<实际 dshHome>/skills" --update，把括号内的路径替换为真实路径。若无法运行 Bash，先把旧的同名目录备份到扫描目录外，再新建 threejs-prompt-enhancer 目录，只复制仓库根目录的 SKILL.md。核对安装文件与仓库逐字节一致，包含 01 至 08 章和文件尾标记。检查项目级同名旧版是否遮蔽全局版，若有请报告位置。不要安装 references、第三方插件或改动模型配置。报告安装路径、备份位置和实际验证结果。
+> 请把 https://github.com/xbl916/threejs-prompt-enhancer 的 main 分支单文件版安装到当前用户的 DSH 全局技能目录。先确认实际执行宿主、用户和 dshHome，在技能目录外获取最新仓库，检查 install.sh 后运行 bash install.sh "<实际 dshHome>/skills" --update，把括号内的路径替换为真实路径。若无法运行 Bash，先把旧的同名目录备份到扫描目录外，再新建 threejs-prompt-enhancer 目录，只复制仓库根目录的 SKILL.md。核对安装文件与仓库逐字节一致，包含 01 至 12 章和文件尾标记。检查项目级同名旧版是否遮蔽全局版，若有请报告位置。不要安装 references、第三方插件或改动模型配置。报告安装路径、备份位置和实际验证结果。
 
 ### 单独安装增强器及回退
 
@@ -86,7 +96,7 @@ bash install.sh "$HOME/.dsh/skills" --update
 只做加载自检。仅根据本次注入的技能正文，分别列出编号章节的完整标题、最后一章第 5 条的首句和文件末尾的 HTML 注释。不要调用 read、shell 或联网工具。不可见的内容请标为未见。
 ```
 
-应看到八个标题，末尾注释为 `<!-- threejs-prompt-enhancer:single-file:end -->`。这项测试用于检查模型能否看到结尾。文件是否完整要用 cmp 或哈希核对。如果文件正确但模型看不到结尾，检查实际加载路径、工具返回长度与上下文压缩记录。不要仅凭模型回答认定安装成功。
+应看到十二个编号标题，末尾注释为 `<!-- threejs-prompt-enhancer:single-file:end -->`。这项测试用于检查模型能否看到结尾。文件是否完整要用 cmp 或哈希核对。此版超过 50 KiB，DSH 0.3.0-rc.3 的普通 read 默认有单次字节上限。建议用斜杠命令加载技能正文，不要用一次 read 判断文件是否完整。如果文件正确但模型看不到结尾，检查实际加载路径、工具返回长度与上下文压缩记录。不要仅凭模型回答认定安装成功。
 
 ## 内置章节
 
@@ -100,6 +110,10 @@ bash install.sh "$HOME/.dsh/skills" --update
 |06|视觉复盘|控制变量、对比帧、问题归因和最小修复|
 |07|专项技术|资产压缩与导出、标签、XR、空间坐标、音频响应、R3F、部署|
 |08|测试与证据|画布检测、状态回执、截图比对、自动试玩与证据核验|
+|09|微缩空间|布局表、支撑与挂点、四面陈设、共享地形和水流|
+|10|植被|阔叶和针叶骨架、叶脉、生态分布、风场与远距覆盖|
+|11|商品与设备|包装几何、印刷图集、机器结构和货架视线|
+|12|雨夜光照|冷暖曝光、湿润度、动态倒影和降雨联动|
 
 
 ## 试用
