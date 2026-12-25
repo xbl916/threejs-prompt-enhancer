@@ -7,6 +7,16 @@
 |[threejs-prompt-enhancer](SKILL.md)|把创意改成带镜头、材质、渲染和验收要求的中文提示词|根目录单个 SKILL.md|
 |[threejs-visual-reviewer](threejs-visual-reviewer/README.md)|浏览器截图、报错与空白检测、像素回归、模拟输入、证据检查、看图复盘|独立目录，Node.js 20+、Playwright、pngjs、Chromium|
 
+## 美术优先版
+
+默认不设置设备性能指标。用户只要提示词时保留创作自由。要求生成和复核时，增强器继续执行原始交付，审查器按主画面、局部结构及关键动态取证。美术判断由当前 DSH 视觉模型完成，scripts/art.cjs 负责检查截图与结论的对应关系。无需额外推理服务。首次安装审查器需要 npm 依赖及 Chromium，离线环境需已有本地缓存和浏览器。升级前保留旧目录。
+
+在新对话试用以下指令。第一次只看增强稿，通过后再做耗时的生成。
+
+- 只优化提示词。做一个可贴近看的海边车站，浅海最重要，花树精细，允许自由设计。检查是否保留主次，写清浅海与枝花的近景验收，避免硬塞精确时刻、相机坐标与帧率。
+- 只优化提示词。做低多边形桌面盆栽，固定镜头，明确要球形树冠。检查是否尊重用户的例外，避免强制写实花瓣和海水。
+- 先增强再制作并复查。制作离线单 HTML 花箱，侧面也能看见花茎。检查实际看图记录与侧面证据。没有图时必须标未验证。
+
 ## 精细建模模式
 
 描述可见的目标即可，增强器会按题材组合第 09–12 章。审查器按需补看侧后方、树冠逆光、货架近景或灯光变化前后。只用增强器也能获得这些设计要求，不需要安装审查器。更新增强器运行根目录安装脚本，若要同步新版审查清单，两个安装脚本都要运行。
@@ -17,27 +27,57 @@
 |只扩写提示词。做一座林间溪谷沙盘，沟岸密林，桥面无遮挡。|给出针叶树轮廓变体、枝尖下垂、林窗、禁种区、草叶和水岸过渡。|
 |只扩写提示词。做写实的深夜小店，雨中能从街上看清里面卖什么，进店能看清机器。|有透窗视线、包装正侧印刷、设备接口、雨棚落点、灯源和积水的成对检查。|
 
-## 复制给 DSH 同时安装
+## 复制给 DSH 从 GitHub 升级
 
-> 从 https://github.com/xbl916/threejs-prompt-enhancer 取得 main 最新版到技能扫描目录以外，阅读根目录与 threejs-visual-reviewer/README.md。核实当前执行宿主与真实 dshHome，在其 skills 目录并列安装两个技能 threejs-prompt-enhancer 和 threejs-visual-reviewer。检查安装脚本，先执行仓库根目录 install.sh，再执行 threejs-visual-reviewer/install.sh，两者都用 bash，参数都是实际 skills 根目录及 --update。不要额外嵌套仓库名，不要装 references。审查器允许安装锁定 npm 依赖与 Playwright 无头 Chromium，已有可用的 Chromium 时优先设置 REVIEW_CHROMIUM 为其绝对路径。保持现有模型和 API 配置，禁止外发作品。确认浏览器及 WebGL2 自检通过，核对两个 SKILL.md 的实际路径与同名覆盖情况。分别报告已安装、已加载和已测试的项目，不能确认的写明原因。
+> 从 https://github.com/xbl916/threejs-prompt-enhancer 的 main 分支克隆一份新副本到技能扫描目录以外，记录 git rev-parse HEAD。阅读两份 README 和安装脚本，确认执行宿主、实际 dshHome 和已有技能的作用域。将两个技能并列安装到原技能父目录，不额外嵌套仓库，不装 references。按下方步骤执行两个安装器并传 --update。若已有可信的同版本依赖及可用浏览器，优先用 REVIEW_REUSE_DEPS=1。保留旧版备份、模型配置和其他技能，不上传作品。核对两个 SKILL.md 和 scripts/art.cjs，运行浏览器自测，报告提交号、实际安装路径、备份位置和自测结果。检查同名技能覆盖，未确认加载的项目单独列明。
 
-## 手动安装两个技能
+## 安装与升级
 
-在运行 DSH 的同一个 Linux 或 Docker 环境中，以同一账号执行。已有仓库副本时先确认它是最新 main 版本。首次安装审查器需要 npm 和浏览器下载源可用。先装增强器后，即使浏览器安装失败也可以独立使用增强器。
+使用运行 DSH 的 Linux 或 Docker 环境及账号。需要 Git、Bash、GNU 文件工具与 diffutils。增强器可独立使用。审查器还需要 Node.js 20+、npm、Chromium 和对应系统库。以下命令在同一 Bash 会话执行。示例使用用户级目录，项目级安装改用原项目的绝对路径，避免在临时仓库里创建新的 .dsh 目录。
 
 ```bash
-git clone --depth 1 https://github.com/xbl916/threejs-prompt-enhancer.git
-cd threejs-prompt-enhancer
-ROOT="$HOME/.dsh/skills"  # 按实际 dshHome 调整
-bash install.sh "$ROOT" --update
-bash threejs-visual-reviewer/install.sh "$ROOT" --update
+ROOT="$HOME/.dsh/skills"  # 替换为实际 dshHome/skills 或项目级技能父目录
+WORK=$(mktemp -d)
+git clone --depth 1 --branch main https://github.com/xbl916/threejs-prompt-enhancer.git "$WORK/src" &&
+cd "$WORK/src" && git rev-parse HEAD
 ```
 
-已有增强器时只运行第二条 bash 命令即可。项目安装请将 ROOT 换成项目根下 .dsh/skills 的绝对路径。审查器必须保留其脚本和依赖。两套安装器各自备份自己的旧目录，互不改写。新开会话后可显式使用下列命令。首次试用请核对工具记录，尤其是 read_image 是否实际返回图片。
+确认克隆成功后，在仓库根目录运行以下步骤。两套安装器分别备份和切换，若其中一个失败，检查两边的实际版本。首次安装或依赖变更时，标准安装会下载锁定的 npm 包和 Playwright 无头 Chromium。已有可用的浏览器时，可先设置 REVIEW_CHROMIUM 为可执行文件的绝对路径。仅在可信旧环境复用依赖。
+
+```bash
+(
+  set -eu
+  R="$ROOT/threejs-visual-reviewer"
+  test -f threejs-visual-reviewer/scripts/art.cjs
+  bash install.sh "$ROOT" --update
+  if [ -d "$R/node_modules" ] &&
+     cmp -s "$R/package.json" threejs-visual-reviewer/package.json &&
+     cmp -s "$R/package-lock.json" threejs-visual-reviewer/package-lock.json
+  then
+    REVIEW_REUSE_DEPS=1 bash threejs-visual-reviewer/install.sh "$ROOT" --update
+  else
+    bash threejs-visual-reviewer/install.sh "$ROOT" --update
+  fi
+  cmp SKILL.md "$ROOT/threejs-prompt-enhancer/SKILL.md"
+  cmp threejs-visual-reviewer/SKILL.md "$R/SKILL.md"
+  cmp threejs-visual-reviewer/scripts/art.cjs "$R/scripts/art.cjs"
+)
+```
+
+审查器安装器会自动运行浏览器自测。复用模式下不会自动下载，若旧依赖损坏或浏览器不可用，先检查报错，再按[审查器安装说明](threejs-visual-reviewer/README.md)修复。回退时将需要回退的新版目录移到扫描目录外，把安装器打印的备份目录移回原路径。新开 DSH 会话，确认两个技能都能调用，并检查项目级同名项是否遮蔽用户级版本。
 
 ## 如何配合
 
-### 一次完成设计、编码、验收和有限迭代
+### 美术优先，直接制作并复核
+
+```text
+/threejs-prompt-enhancer /threejs-visual-reviewer
+请先增强再制作可自由探索的海边小站，交付离线单 HTML。通透浅海优先，近看花树与站台也要精细，布局自定。使用真实默认镜头、树下逆光和花箱斜侧近景复查。用 read_image 看图，按审查器要求填写并检查 art.json。若花叶成块，追到几何生成函数修正，复拍近景和全景。未看见的部分标未验证。
+```
+
+下例只适用于主动指定精确时间和回放的任务。普通场景无需额外实现时间接口。
+
+### 指定时间的循环与回归
 
 ```text
 /threejs-prompt-enhancer /threejs-visual-reviewer
@@ -69,14 +109,14 @@ bash threejs-visual-reviewer/install.sh "$ROOT" --update
 
 ### 只安装或升级增强器
 
-> 请把 https://github.com/xbl916/threejs-prompt-enhancer 的 main 分支单文件版安装到当前用户的 DSH 全局技能目录。先确认实际执行宿主、用户和 dshHome，在技能目录外获取最新仓库，检查 install.sh 后运行 bash install.sh "<实际 dshHome>/skills" --update，把括号内的路径替换为真实路径。若无法运行 Bash，先把旧的同名目录备份到扫描目录外，再新建 threejs-prompt-enhancer 目录，只复制仓库根目录的 SKILL.md。核对安装文件与仓库逐字节一致，包含 01 至 12 章和文件尾标记。检查项目级同名旧版是否遮蔽全局版，若有请报告位置。不要安装 references、第三方插件或改动模型配置。报告安装路径、备份位置和实际验证结果。
+> 请把https://github.com/xbl916/threejs-prompt-enhancer 的 main 分支单文件增强器安装到当前用户的 DSH 全局技能目录。先确认实际执行宿主、用户和 dshHome，在技能目录外克隆仓库，检查 install.sh 后运行 bash install.sh "<实际 dshHome>/skills" --update，把括号内的路径替换为真实路径。若无法运行 Bash，先把旧的同名目录备份到扫描目录外，再新建 threejs-prompt-enhancer 目录，只复制仓库根目录的 SKILL.md。核对安装文件与仓库逐字节一致，包含 01 至 12 章和文件尾标记。检查项目级同名旧版是否遮蔽全局版，若有请报告位置。不要安装 references、第三方插件或改动模型配置。报告安装路径、备份位置和实际验证结果。
 
 ### 单独安装增强器及回退
 
-Linux / Docker 使用 DSH 实际执行用户，在技能扫描目录外获取全新源码。已有旧版克隆时请更新到最新 main 或换空目录。离线包解压后进入解压目录，跳过 git clone。脚本需要 Bash、GNU 文件工具和 diffutils，不联网。
+Linux / Docker 使用 DSH 实际执行用户，在技能扫描目录外克隆仓库。脚本需要 Bash、GNU 文件工具和 diffutils，不联网。
 
 ```bash
-git clone --depth 1 https://github.com/xbl916/threejs-prompt-enhancer.git
+git clone --depth 1 --branch main https://github.com/xbl916/threejs-prompt-enhancer.git
 cd threejs-prompt-enhancer
 # 用户级示例。若自定义 dshHome，替换为真实的 skills 目录
 bash install.sh "$HOME/.dsh/skills" --update
@@ -93,7 +133,7 @@ bash install.sh "$HOME/.dsh/skills" --update
 
 ```text
 /threejs-prompt-enhancer
-只做加载自检。仅根据本次注入的技能正文，分别列出编号章节的完整标题、最后一章第 5 条的首句和文件末尾的 HTML 注释。不要调用 read、shell 或联网工具。不可见的内容请标为未见。
+只做加载自检。仅根据本次注入的技能正文，分别列出编号章节的完整标题、最后一章第 4 条的首句和文件末尾的 HTML 注释。不要调用 read、shell 或联网工具。不可见的内容请标为未见。
 ```
 
 应看到十二个编号标题，末尾注释为 `<!-- threejs-prompt-enhancer:single-file:end -->`。这项测试用于检查模型能否看到结尾。文件是否完整要用 cmp 或哈希核对。此版超过 50 KiB，DSH 0.3.0-rc.3 的普通 read 默认有单次字节上限。建议用斜杠命令加载技能正文，不要用一次 read 判断文件是否完整。如果文件正确但模型看不到结尾，检查实际加载路径、工具返回长度与上下文压缩记录。不要仅凭模型回答认定安装成功。

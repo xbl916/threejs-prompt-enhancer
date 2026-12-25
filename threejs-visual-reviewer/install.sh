@@ -11,7 +11,7 @@ root=$(cd "$1" && pwd -P)
 dest="$root/$name"
 case "$src/" in "$dest/"*) echo '请从技能目录外的仓库安装' >&2; exit 1;; esac
 [[ ! -L "$dest" ]] || { echo '目标是符号链接，停止安装' >&2; exit 1; }
-files=(SKILL.md README.md package.json package-lock.json example.json LICENSE.upstream scripts/{review,metrics,regression,evidence,selftest}.cjs)
+files=(SKILL.md README.md package.json package-lock.json example.json LICENSE.upstream scripts/{review,metrics,regression,evidence,art,selftest}.cjs)
 same=1
 for f in "${files[@]}"; do
   [[ -s "$src/$f" && ! -L "$src/$f" ]] || { echo "缺少文件 $f" >&2; exit 1; }
@@ -33,11 +33,21 @@ mkdir "$stage/scripts"
 for f in "${files[@]}"; do cp "$src/$f" "$stage/$f"; done
 (
   cd "$stage"
-  npm ci --ignore-scripts --no-audit --no-fund
+  if [[ ${REVIEW_REUSE_DEPS:-0} == 1 ]]; then
+    [[ -d "$dest/node_modules" && ! -L "$dest/node_modules" ]] && cmp -s package.json "$dest/package.json" && cmp -s package-lock.json "$dest/package-lock.json" || {
+      echo '未找到匹配的旧依赖，已停止离线更新' >&2; exit 1; }
+    cp -a "$dest/node_modules" .
+    npm ls --offline --omit=dev --all >/dev/null
+    if [[ -z ${REVIEW_CHROMIUM:-} && -f "$dest/.chromium-path" ]]; then
+      export REVIEW_CHROMIUM="$(cat "$dest/.chromium-path")"
+    fi
+  else
+    npm ci --ignore-scripts --no-audit --no-fund
+  fi
   if [[ -n ${REVIEW_CHROMIUM:-} ]]; then
     [[ "$REVIEW_CHROMIUM" = /* && -x "$REVIEW_CHROMIUM" ]] || { echo 'REVIEW_CHROMIUM 必须是可执行文件绝对路径'; exit 1; }
     printf '%s' "$REVIEW_CHROMIUM" > .chromium-path
-  else
+  elif [[ ${REVIEW_REUSE_DEPS:-0} != 1 ]]; then
     ./node_modules/.bin/playwright install chromium --only-shell
   fi
   npm test

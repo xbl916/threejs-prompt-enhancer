@@ -2,6 +2,16 @@
 
 用项目本地的 HTML 或回环 HTTP 页面生成证据。Node.js 负责启动 Chromium、截图、像素统计、基准比较、输入回放与文件核对。DSH 用当前视觉模型阅读 PNG，给出画面评价。不会另起推理服务，也不需要 OpenAI、Gemini 等服务密钥。
 
+## 从 GitHub 升级
+
+按[仓库根目录说明](../README.md)取得 main 最新副本并升级两个技能。仅更新审查器时，在新仓库根目录设置 ROOT 为原技能父目录。若旧版安装可信、package.json 与锁文件未变，且浏览器可用，执行以下命令复用本地依赖。
+
+```bash
+REVIEW_REUSE_DEPS=1 bash threejs-visual-reviewer/install.sh "${ROOT:?请设置技能父目录}" --update
+```
+
+复用模式会检查已有依赖并运行 Chromium 自检，不会自动转为在线安装。需要重装依赖时使用下方标准步骤。升级后在新会话用 /threejs-visual-reviewer 检查项目，确认 DSH 能读取实际图片。安装器通过不代表视觉模型已看图。
+
 ## 安装
 
 在仓库根目录执行，Linux 或 Docker 内使用实际运行 DSH 的账号。需要 Node.js 20+、npm、Bash、GNU 文件工具和可运行 Chromium 的系统库。脚本使用锁文件，首次下载 npm 包和 Playwright 无头 Chromium，运行真实浏览器自检通过后才切换目录。若已有系统 Chromium，可在安装前设置 REVIEW_CHROMIUM 指向可执行文件的绝对路径，安装器会把路径保存在安装目录的 .chromium-path。不要把机器路径提交到 Git。安装后不会主动下载资源。
@@ -25,6 +35,11 @@ node "$R/scripts/selftest.cjs"
 ```bash
 node "$R/scripts/review.cjs" --html ./index.html --out review-runs/v1
 node "$R/scripts/review.cjs" --verify review-runs/v1
+# 核验成功后，首次创建记录。已有记录不要重复初始化。
+OUT=review-runs/v1
+node "$R/scripts/art.cjs" init "$OUT"
+# 在此停下，用 DSH 看图并按下文填写 art.json，之后再检查。
+node "$R/scripts/art.cjs" check "$OUT"
 # 已启动的本地项目，包含相对资源时使用这种方式
 node "$R/scripts/review.cjs" --url http://127.0.0.1:5173/ --plan "$R/example.json" --out review-runs/dev
 ```
@@ -69,3 +84,13 @@ node "$R/scripts/review.cjs" --html index.html --plan plan.json --baseline revie
 ## 来源
 
 移植自 [Majid Manzarpour 的 threejs-game-skills](https://github.com/majidmanzarpour/threejs-game-skills/tree/def2d5b2525bde4cfc1a4f4be33049f7a09c60c9/skills)，保留 [MIT 许可](LICENSE.upstream)。metrics.cjs 复用了 inspect-threejs-canvas.mjs 的指标与预算逻辑；review.cjs 面向离线单页重写了浏览器捕获流程；evidence.cjs 将 check_evidence.py 的清单检查迁移到 Node 并加入文件摘要；regression.cjs 把 visual-regression.template.ts 和 bot-playtest.template.ts 的状态准备、截图对照与输入断言改成命令行计划。未移植外部生成服务、凭据检测、脚手架或上游旧报告扫描。清单格式为本项目专用。
+
+## 艺术验收与修复
+
+以用户原始要求为准。增强稿添加的约束与原要求冲突时，先指出冲突，不能据此把好画面判坏。若未要求性能，不按任何固定帧率、绘制分辨率、设备档位或资源数量评分，也不根据无头运行速度建议自动降画质。保留正常的错误与卡死检查。
+
+1. 先明确最重要的画面承诺和禁用项。截图计划覆盖真实开场、最容易暴露问题的近景和必要的动态前后状态，静物省略动态。区分打开即见的首帧、等待后的首张截图和人为选取的最佳帧。有加载动画时以第一次完整可见的场景为准，无法捕获时标未验证。主画面看主体识别、明暗重心、遮挡、远近、留白和地平线。若去掉界面和粒子就认不出主体，回查构图。
+2. 逐个高优先对象判断结构、接触、材质和动态。先写画面位置与肉眼能看见的事实，再写推测。获准查看项目源码时沿对象、创建函数、几何、材质、变换、动画定位具体原因。找不到来源就标未知。不要按关键词、三角形数量或高光数量打分。
+3. 使用本地截图脚本且 --verify 通过时，运行 `node "$R/scripts/art.cjs" init "$OUT"`，已有 art.json 就沿用。读图后只填本轮 art.json 中 focus（本图要检验的画面要求）、region（区域）、observation（可见事实）、result（pass、fail 或 unseen）与 repair（失败时写具体局部修复和复测角度）。保留原 id、hash 与 runId。任一必需观察项失败，该图 fail，证据不足且没有已知失败则 unseen。未实际收到图像只能 unseen。最后执行 `node "$R/scripts/art.cjs" check "$OUT"`。退出 2 为有失败或未看，1 为记录或证据异常，0 仅表示已列截图记录齐全且均标为通过。脚本无法判断是否真的看图，也不能发现计划漏拍。对照原始要求单列缺失的视角或动作，缺证据不得宣称整体合格。普通手工截图沿用同一判断，无需伪造清单。
+4. 迭代时先修影响最大的一处。记录“保留什么、改哪段、预期看见什么、哪个角度会暴露回归”，修后同时复查问题特写与默认镜头。修好近景但破坏远景时继续调整。画面通过且必需功能正常才收尾。条件不足或连续修改无改善时报告具体遗留问题，避免盲目调参。
+
