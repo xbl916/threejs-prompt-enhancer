@@ -1,17 +1,65 @@
-# Three.js 中文提示词增强与视觉审查 · DSH
+# Three.js 原生多智能体制作 · DSH rc.3
 
-两个独立技能共用一个仓库。保留原有单文件增强器。新审查器使用本机浏览器拍摄实际画面，再由 DSH 当前视觉模型审查。没有第三方生成 API，也不需要向脚本传递模型地址或密钥。
+在 DSH 原生聊天里直接描述想做的作品，无需先打开制作台。主智能体规划共同的空间与美术约定，再分配单独的设计、制作和验收任务。最后由主智能体复用原始源码装配、统一光影，检查离线 HTML。
 
-|技能|负责什么|安装内容|
-|---|---|---|
-|[threejs-prompt-enhancer](SKILL.md)|把创意改成带镜头、材质、渲染和验收要求的中文提示词|根目录单个 SKILL.md|
-|[threejs-visual-reviewer](threejs-visual-reviewer/README.md)|浏览器截图、报错与空白检测、像素回归、模拟输入、证据检查、看图复盘|独立目录，Node.js 20+、Playwright、pngjs、Chromium|
+|组件|职责|
+|---|---|
+|[threejs-director](threejs-director/SKILL.md)|主级拆分与等待、自动生成各模块 TASK.md、记录进度、验收和回装|
+|[threejs-prompt-enhancer](SKILL.md)|保留完整 26 章，支持独立资产、全局渲染、单人创作|
+|[threejs-visual-reviewer](threejs-visual-reviewer/README.md)|Chromium 截图、几何与渲染检查、逐图复核及成品对照|
+|[3D 制作台 0.3.0](dsh-threejs-studio/README.md)|可选的左侧只读监控台，任务角标、截图、迭代记录与可选源码|
 
-## 可选插件 · [DSH 三维制作台 0.2.0](dsh-threejs-studio/README.md)
+## 复制给 DSH 从 GitHub 升级
 
-输入自然语言即可自动完成提示词增强、艺术设计、技术规划、分块制作和回装验收。模型自主制订适合题材的尺寸和判据。点击「阶段成果」查看各步结果。**从旧版升级请同步更新两个技能、审查脚本及插件。**
+> 请从 https://github.com/xbl916/threejs-prompt-enhancer 的 main 分支克隆全新副本到技能扫描目录外，阅读根 README 和 dsh-threejs-studio/README.md。核对当前 DSH_HOME、Web profile、现有技能位置及旧任务。备份原配置、旧插件和作品，保留其余指令及插件。按原生模式执行 bash install-native.sh，安装或升级全部三个技能并合并 DSH_HOME/AGENTS.md 的自动触发规则。旧审查器依赖与锁文件一致时可复用。运行导演测试、监控台测试并用 npm pack 打包。确认旧版没有正在运行的任务后，用当前 Web profile 的插件管理器安装并启用 0.3.0 本地包。不要修改 DSH 本体源码、提供方、默认模型、推理或权限设置。不要自动迁移、删除或重跑旧作品。验证三个技能、入口标记和侧栏，报告 Git 提交、备份路径、测试结果及需重新加载的步骤。
 
-[复制给 DSH 安装或升级](dsh-threejs-studio/README.md#直接交给-dsh-安装或升级)。自动跟随 DSH 默认提供方、模型和推理强度。请确认默认模型支持多图输入。登录后点击左侧 **3D 制作台**，直接在 DSH 内配置任务，监看独立制作、逐图复核、返修和回装。「模型回传」可实时查看推理、正文和服务端用量，支持回看截断请求。按钮显示未完成任务数，原路径 `/threejs-studio` 仍可用。[从旧版升级](dsh-threejs-studio/README.md#从旧版本升级)。普通聊天保持原样。预览版按 DSH 0.3.0-rc.3 接口开发，真机联调范围见插件说明。原有两个技能可继续单独使用，下面的技能升级命令不会安装插件。
+## 安装与升级
+
+适用于 Linux / Docker，使用运行 DSH 的账号与环境。要求 Git、Bash、GNU 文件工具、diffutils、Node 和 npm。审查器使用 Playwright、pngjs 和 Chromium。首次安装需要获取依赖及浏览器，创作过程沿用 DSH 自身模型服务。截图复核需要模型支持图像输入。
+
+```bash
+set -e
+WORK=$(mktemp -d)
+git clone --depth 1 --branch main https://github.com/xbl916/threejs-prompt-enhancer.git "$WORK/src"
+cd "$WORK/src"
+git rev-parse HEAD
+bash install-native.sh
+node threejs-director/test.cjs
+```
+
+默认将三个技能放在 `${DSH_HOME:-$HOME/.dsh}/skills`，在同一 DSH_HOME 的 AGENTS.md 中仅维护带标记的入口，并为已修改的文件和技能目录留备份。自定义技能父目录用 DSH_THREE_SKILLS 指向 **DSH 实际扫描的绝对路径**。三个技能必须放在同一层。只想让某个项目自动触发时，首次安装用 `bash install-native.sh /绝对路径/项目根目录` 代替默认命令，技能仍按上述目录安装。曾启用全局规则时需先移除全局标记块。
+
+- 升级可执行同一命令。已有依赖和锁文件完全匹配时可用 `REVIEW_REUSE_DEPS=1 bash install-native.sh`。安装器分步切换，遇错停止，修复后重跑。自备浏览器可先设置 REVIEW_CHROMIUM 绝对路径。无 GPU 测试可设置 REVIEW_SOFTWARE=1。
+- [安装或升级辅助监控台](dsh-threejs-studio/README.md#安装与升级)。0.2.x 的旧任务不会迁移，旧文件原地保留。仅使用原生聊天可不装插件。
+- 回滚时先暂停新任务，用输出的备份恢复对应技能。仅删除 AGENTS.md 中 threejs-director:start 至 threejs-director:end 的整段标记及内容，保留后续人工编辑。首次安装可移走新增技能目录。恢复原插件包并按宿主提示重新加载。
+
+## 开始创作
+
+新开 DSH **标准模式**会话，选择可写工作区。直接输入例如「做一个能旋转观察的玻璃温室微缩景观，傍晚，叶片近看有细脉，交付双击能开的单个 HTML」。无需写尺寸、模块、机位或命令。只要求优化提示词、讨论技术或审查现有页面不会按规则启动整个制作流程。明确禁止代理时遵从用户限制。
+
+入口是 DSH 读取的常驻指令，模型决定是否执行工具调用。它不劫持每条消息，不能强制所有模型遵循规则。若只得到计划，检查 AGENTS.md 是否被截断、三个技能是否可见、当前预设是否有 skill、subagent、文件、命令和看图权限。可在对话中明确要求使用 /threejs-director。项目与工具权限仍由宿主控制。
+
+## 运行与恢复
+
+导演在每个作品根创建 scene-contract.json、.director.json、modules 和 dist。每个子级读取自己的 TASK.md，生成 enhanced-prompt.md、model.js、preview.tpl.html 和 plan.json。包装器把相同工厂函数嵌入独立预览及 integration.tpl.html 的唯一占位符中。最终输出 dist/index.html。每轮 runs/序号 留下证据，旧轮不覆盖。文件约定与完整命令见[导演](threejs-director/SKILL.md)。
+
+```bash
+# 从作品根目录执行。实际路径按安装目录调整。
+D="${DSH_THREE_SKILLS:-${DSH_HOME:-$HOME/.dsh}/skills}/threejs-director/director.cjs"
+node "$D" status
+# 完成后核验模块、原始代码、最终页、证据和判定
+node "$D" verify
+```
+
+在原对话说「继续上次任务，只返工指定模块，保留已通过的其他模块」。截图中断先确认对应浏览器与任务均已退出，再执行 `node "$D" recover 模块id "中断原因"`，重新 start。意外终止留下 .director.lock 时，先确认没有写进程再移走空锁目录。不同智能体共享项目文件，目录分工与哈希校验不等于系统级隔离。仅运行可信项目。
+
+## 验证范围
+
+导演自测覆盖缺少增强稿、过早回装、源码变化、工厂漏执行、缺回装对照、图片篡改和局部返工。旧作回归使用实验 A、B、最终电车和《海之终站》第 6 版，另用旧工程电车与天空进行独立渲染及回装。测试素材不随仓库发布。DSH rc.3 Web 用模拟模型验证原生聊天、委派、技能加载、完成通知和监控。截图与浏览器实际执行，测试判定使用固定样本，未验证特定模型的自主决策或美术质量。实际图像可读性、锚点和遮挡仍需逐图核对。
+
+## 单独使用原有两个技能
+
+以下为手动单智能体模式与专业技术参考，不需要与导演流程重复建档。
 
 ## 26 章版 · 核心模块独立制作、逐项验收再回装
 
@@ -74,45 +122,6 @@
 |只扩写提示词。制作能绕到背面的屋顶花园，树下有修枝工具，绘本质感。|明确植物根部、树池承重、可见主枝、工具摆放和背面构造。不会擅自添加商店或雨夜。|
 |只扩写提示词。做一座林间溪谷沙盘，沟岸密林，桥面无遮挡。|给出针叶树轮廓变体、枝尖下垂、林窗、禁种区、草叶和水岸过渡。|
 |只扩写提示词。做写实的深夜小店，雨中能从街上看清里面卖什么，进店能看清机器。|有透窗视线、包装正侧印刷、设备接口、雨棚落点、灯源和积水的成对检查。|
-
-## 复制给 DSH 从 GitHub 升级
-
-> 从 https://github.com/xbl916/threejs-prompt-enhancer 的 main 分支克隆一份新副本到技能扫描目录以外，记录 git rev-parse HEAD。阅读两份 README 和安装脚本，确认执行宿主、实际 dshHome 和已有技能的作用域。将两个技能并列安装到原技能父目录，不额外嵌套仓库，不装 references。按下方步骤执行两个安装器并传 --update。若已有可信的同版本依赖及可用浏览器，优先用 REVIEW_REUSE_DEPS=1。保留旧版备份、模型配置和其他技能，不上传作品。核对两个 SKILL.md、增强器的 26 章和审查器 scripts/ 下包括 workflow.cjs、stage.cjs 和 design.cjs 在内的全部脚本，运行浏览器自测，报告提交号、实际安装路径、备份位置和自测结果。检查同名技能覆盖，未确认加载的项目单独列明。
-
-## 安装与升级
-
-使用运行 DSH 的 Linux 或 Docker 环境及账号。需要 Git、Bash、GNU 文件工具与 diffutils。增强器可独立使用。审查器还需要 Node.js 20+、npm、Chromium 和对应系统库。以下命令在同一 Bash 会话执行。示例使用用户级目录，项目级安装改用原项目的绝对路径，避免在临时仓库里创建新的 .dsh 目录。
-
-```bash
-ROOT="$HOME/.dsh/skills"  # 替换为实际 dshHome/skills 或项目级技能父目录
-WORK=$(mktemp -d)
-git clone --depth 1 --branch main https://github.com/xbl916/threejs-prompt-enhancer.git "$WORK/src" &&
-cd "$WORK/src" && git rev-parse HEAD
-```
-
-确认克隆成功后，在仓库根目录运行以下步骤。两套安装器分别备份和切换，若其中一个失败，检查两边的实际版本。首次安装或依赖变更时，标准安装会下载锁定的 npm 包和 Playwright 无头 Chromium。已有可用的浏览器时，可先设置 REVIEW_CHROMIUM 为可执行文件的绝对路径。仅在可信旧环境复用依赖。
-
-```bash
-(
-  set -eu
-  R="$ROOT/threejs-visual-reviewer"
-  test -f threejs-visual-reviewer/scripts/art.cjs
-  bash install.sh "$ROOT" --update
-  if [ -d "$R/node_modules" ] &&
-     cmp -s "$R/package.json" threejs-visual-reviewer/package.json &&
-     cmp -s "$R/package-lock.json" threejs-visual-reviewer/package-lock.json
-  then
-    REVIEW_REUSE_DEPS=1 bash threejs-visual-reviewer/install.sh "$ROOT" --update
-  else
-    bash threejs-visual-reviewer/install.sh "$ROOT" --update
-  fi
-  cmp SKILL.md "$ROOT/threejs-prompt-enhancer/SKILL.md"
-  cmp threejs-visual-reviewer/SKILL.md "$R/SKILL.md"
-  for f in threejs-visual-reviewer/scripts/*.cjs; do cmp "$f" "$R/scripts/${f##*/}"; done
-)
-```
-
-审查器安装器会自动运行浏览器自测。复用模式下不会自动下载，若旧依赖损坏或浏览器不可用，先检查报错，再按[审查器安装说明](threejs-visual-reviewer/README.md)修复。回退时将需要回退的新版目录移到扫描目录外，把安装器打印的备份目录移回原路径。新开 DSH 会话，确认两个技能都能调用，并检查项目级同名项是否遮蔽用户级版本。
 
 ## 如何配合
 

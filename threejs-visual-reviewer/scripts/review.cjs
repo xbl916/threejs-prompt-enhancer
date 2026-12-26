@@ -10,7 +10,7 @@ const {prepare,play,compare}=require('./regression.cjs');
 const {verify,digest,valid}=require('./evidence.cjs');
 const {isDeepStrictEqual}=require('node:util');
 const save=(file,obj)=>fs.writeFileSync(file,JSON.stringify(obj,null,2)+'\n');
-const args=parseArgs({options:Object.fromEntries(['html','url','out','baseline','plan','verify'].map(k=>[k,{type:'string'}]))}).values;
+const args=parseArgs({options:Object.fromEntries(['assets','html','url','out','baseline','plan','verify'].map(k=>[k,{type:'string'}]))}).values;
 const range=(v,l,h)=>Number.isFinite(v)&&v>=l&&v<=h;
 function validate(plan) {
   assert(Array.isArray(plan)&&plan.length>0&&plan.length<=32,'plan: array of 1–32 captures');
@@ -70,6 +70,7 @@ async function capture(context,s,run,source,base) {
   // Block remote dependencies. This is for trusted local scenes, not a sandbox.
   await context.route('**/*',route=>{
     const u=route.request().url();
+    if(source.html!=null&&u===source.url&&source.file)return route.continue();
     if(source.html!=null&&u===source.url)
       return route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:source.html});
     if(source.html==null&&new URL(u).origin===source.origin) return route.continue();
@@ -94,6 +95,10 @@ async function capture(context,s,run,source,base) {
       }else await prepare(page,s);
       r.state=s.state??null;r.time=s.time??null;
       if(s.steps) await play(page,s.steps,r.log);
+      if(args.assets){
+        r.mounted=await page.evaluate(()=>window.__threeMounted);
+        assert.deepEqual(r.mounted,args.assets.split(','),'模块没有全部执行');
+      }
       r.gpu=await readGpuInfo(page,selector);
       const rect=await canvas.boundingBox();
       const info=await canvas.evaluate(c=>({
@@ -168,6 +173,10 @@ async function main(){
   const url=new URL(args.url||'http://127.0.0.1/index.html');
   assert(url.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(url.hostname)&&!url.username&&!url.password,'only local HTTP');
   const source={url:url.href,origin:url.origin,html:args.html?fs.readFileSync(args.html,'utf8'):null};
+  if(args.assets&&args.html){
+    source.url=require('node:url').pathToFileURL(path.resolve(args.html)).href;
+    source.file=true;
+  }
   const plan=validate(args.plan?JSON.parse(fs.readFileSync(args.plan,'utf8')):[{id:'desktop'},{id:'mobile',mobile:true}]);
   const base=args.baseline?verify(args.baseline):null;
   if(base)assert(base.reports.size===plan.length&&plan.every(s=>isDeepStrictEqual(s,base.reports.get(s.id)?.spec)),'baseline must use identical plan');

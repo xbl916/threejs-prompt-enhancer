@@ -1,298 +1,73 @@
-<!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D 制作台 · DSH</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D 制作台 · 原生会话</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#e8edf1;background:#10151c;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
-header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:17px 4vw;background:#171e28;border-bottom:1px solid #304051}h1,h2,h3,p{margin:0}h1{font-size:19px;letter-spacing:1px}h2{font-size:17px}h3{font-size:15px}small,label,.muted{color:#a8b9c8;font-size:13px}b,.ok{color:#65dbc0}header b{font:700 18px monospace;letter-spacing:2px}main{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;padding:24px 4vw;max-width:1650px;margin:auto}
-section,aside{min-width:0}article,details,.card{background:#19222e;border:1px solid #2a394a;border-radius:13px;padding:18px;margin-bottom:14px}
-label{display:block;margin-top:11px}button,input,textarea,select,.button{font:inherit;color:inherit;border-radius:7px;border:1px solid #3a4c5d;padding:8px 10px;background:#101821;max-width:100%}input,textarea,select{width:100%;color:#eef4fa;margin-top:5px}textarea{resize:vertical}button,summary,.button{cursor:pointer}button:hover,.button:hover{border-color:#70d9c2}button.primary,.button{background:#7de0c8;color:#102a2a;font-weight:650;text-decoration:none}button:disabled{opacity:.55}.primary{width:100%;margin-top:15px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.row>*{min-width:0}summary{font-weight:600}.warn,#error{color:#ffc983;overflow-wrap:anywhere}.job{width:100%;margin:7px 0 0;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.selected{background:#213c40;border-color:#63c3b0}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:16px;margin-top:12px}
-figure{margin:0;min-width:0;overflow-wrap:anywhere}img{width:100%;height:190px;object-fit:contain;background:#0d131a;border-radius:7px;cursor:zoom-in}pre{white-space:pre-wrap;font:12px/1.8 ui-monospace,monospace;max-height:245px;overflow:auto;overflow-wrap:anywhere;color:#bbcadb}progress{width:100%;accent-color:#75d9bf}p{overflow-wrap:anywhere}#empty{background:linear-gradient(135deg,#203442,#17212e);padding:40px;border-radius:15px}#empty p{max-width:570px;margin:16px 0}#empty h2{font-size:23px}.chip{font-size:12px;background:#101821;padding:4px 10px;border-radius:20px}a{color:#90e3d1}details p{margin-top:10px}details[open] summary{margin-bottom:10px}
-@media(max-width:820px){main{display:flex;flex-direction:column;gap:4px;padding:14px}header{padding:14px}#empty{padding:22px}}
-[hidden]{display:none!important}
-body{background:#10141b;color:#edf2fa}
-header{padding:16px 3%;background:#141a23}main{max-width:1500px;grid-template-columns:224px minmax(0,1fr);padding:26px 3%;gap:28px}
-button,.button{padding:9px 14px;text-decoration:none;display:inline-block}
-header h1{display:flex;gap:12px;align-items:center}header svg{color:#6cdbc9}
-#net{font-size:12px;margin-left:auto}aside h2{font-size:13px;color:#97a7bc;margin:6px 0 16px}
-.job{display:block;text-align:left;width:100%;background:transparent;border:1px solid transparent;margin:4px 0;padding:12px;line-height:1.5}
-.job strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
-.job.selected{background:#1b2f33;border-color:#315355}
-.job small{font-size:12px}dialog{margin:auto;background:#171e28;color:#eef3fa;border:1px solid #35475b;border-radius:16px;padding:24px;width:min(620px,94vw);max-height:92vh}dialog::backdrop{background:#02060bbd}
-dialog button.primary{margin-top:18px}dialog textarea{resize:vertical}#error{color:#ffc398}#alert{color:#ffbb80;padding:0 3%}
-h2,h3,p{overflow-wrap:anywhere}.title{font-size:clamp(18px,2vw,24px);line-height:1.35;flex:1;min-width:120px}
-.chip{background:#243345;color:#c2d3e4;font-size:12px;padding:4px 10px;border-radius:18px}
-.active{color:#78e7d1;background:#183934}.issue{color:#ffca91;background:#3f3023}
-.track{display:flex;gap:7px;margin:24px 0 18px}.track div{flex:1;color:#8292a6;font-size:13px;min-width:0;padding:10px 0;border-top:4px solid #2a3746}
-.track .now{border-color:#65dbc0;color:#85f5d8;font-weight:700}.track .done{color:#b2c8ce;border-color:#326e67}
-.hero{padding:22px 24px;background:linear-gradient(110deg,#192832,#18202c);border-color:#2b4450}
-.hero h3{font-size:21px}.hero p{color:#b6c6d7;margin:6px 0 14px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:16px;border-top:1px solid #34424e;padding-top:14px}.stats strong{display:block;font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.note{background:#2b241f;border:1px solid #574332;line-height:1.8;color:#f8d8b4}.note p{font-size:13px;margin-top:6px}
-.time{display:inline-block;width:75px;color:#8799b0;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;overflow-wrap:anywhere}
-.module{border-top:1px solid #334153;padding:12px 0}.module summary{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}.module p{margin:10px}
-#empty{padding:30px 0}#empty p{margin:10px 0 22px}
-@media(max-width:820px){main{display:flex;gap:15px}#list{display:flex;overflow:auto}.job{flex:none;width:178px}.hero{padding:16px}aside h2{margin-bottom:4px}.track div{font-size:12px}header{gap:8px}#net{order:3;width:100%}header h1{font-size:16px}.track{margin:14px 0 8px}}
-#watch{padding:18px;min-width:0}#history{width:auto;max-width:100%;margin:0}
-#watch pre{height:clamp(180px,31vh,430px);margin:6px 0 0;padding:12px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0f161f;border:1px solid #2d3a4b;border-radius:9px;line-height:1.65;font-size:13px;color:#dfeaf6;overscroll-behavior:contain}
-#reasoning:empty:before{content:"尚未收到推理文本，部分提供方不返回此字段";color:#8c9bad}
-#text:empty:before{content:"尚未收到正文";color:#8c9bad}
-#watch .controls{margin:8px 0 12px}#watch label{margin:0}#watch input{width:auto;margin:0;accent-color:#65dbc0}
-#watch button{font-size:12px;padding:4px 10px}
-#usage{font-size:13px;overflow-wrap:anywhere;color:#9ed7cc}#why{margin:12px 0 6px}#streamError{color:#ffb08f}
-.streams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px}.streams>div{min-width:0}
-#result{width:min(920px,94vw)}#result pre{max-height:66vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.75 ui-monospace,monospace}
-.artifacts{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
-.artifacts button{font-size:13px;padding:6px 10px}
-.track{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px 10px}
-.track div{padding:6px 2px}.track .now{background:#174138;border-radius:3px}
-@media(max-width:820px){.track{grid-template-columns:repeat(3,minmax(0,1fr))}}
+*{box-sizing:border-box}body{margin:auto;padding:clamp(14px,3vw,44px);max-width:1250px;color:#e1eaf2;background:#10151d;font:14px/1.65 system-ui;color-scheme:dark}
+header,section,.line{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}h1,h2,p{margin:0}h1{font-size:21px}h2{font-size:17px}small,time,p{color:#a3b4c6}select,button,article,section,dialog{background:#19232f;border:1px solid #304051;border-radius:12px;color:inherit;padding:16px}button,select{font:inherit;cursor:pointer;max-width:100%;padding:8px 12px}section{margin:22px 0}progress{width:100%;accent-color:#61dcc1;height:9px}main{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}article{min-width:0;overflow-wrap:anywhere}b{color:#68dfc5;font-size:13px}b.warn{color:#ffbd79}.pics{display:flex;gap:8px;overflow:auto}img{max-width:100%;height:105px;object-fit:contain;border-radius:6px;cursor:zoom-in;margin-top:12px}dialog{max-width:95vw}dialog img[hidden]{display:none}dialog img{display:block;height:auto;max-height:80vh;cursor:zoom-out}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:80vw}dialog::backdrop{background:#000b}ol{padding:0;list-style:none}li{padding:8px;border-bottom:1px solid #283443;overflow-wrap:anywhere}time{font-variant-numeric:tabular-nums;margin-right:12px}footer{margin-top:20px}
 </style>
-<header><h1><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 22 7.5V17L12 22 2 17V7.5Z M2 7.5 12 13 22 7.5 M12 13V22"/></svg>3D 制作台</h1><span id="net" class="muted">连接中…</span><button id="new" class="primary" style="width:auto;margin:0">＋ 新建任务</button></header>
-<div id="alert" role="alert"></div>
-<dialog id="result"><div class="row"><h2 id="resultTitle"></h2><button onclick="$('result').close()">关闭</button></div><pre id="resultText"></pre></dialog>
-<dialog id="form"><div class="row"><h2>新建任务</h2><button onclick="$('form').close()">关闭</button></div>
-<label>任务类型<select id="src"><option value="">新建作品 · 自动分块制作</option></select></label>
-<label>用自然语言描述作品或复验目标<textarea rows="5" id="prompt" placeholder="例如，海边的旧书店刚刚开门，阳光穿过雨后的玻璃。尺寸、机位和验收规则由模型设计。"></textarea></label>
-<label>自动跟随 DSH 默认模型</label><p id="selection" style="overflow-wrap:anywhere">读取中…</p><small>开工和继续时读取。运行中的任务保持当前模型。</small>
-<details style="margin:16px 0"><summary>高级设置 · 输出上限、返修、截图和检查规则</summary><div class="grid"><label>单次输出上限<input id="tokens" type="number"></label><label>自动返修次数<input id="retries" type="number"></label><label>截图宽度<input id="width" type="number"></label><label>截图高度<input id="height" type="number"></label></div>
-<label>额外检查规则 JSON<textarea id="rules" rows="2">{}</textarea></label>
-<label id="extra" hidden>复验机位计划 JSON<textarea id="shots" rows="3" placeholder="留空时采集静态主画面"></textarea></label>
-</details><small>需求、代码和实际截图会发送到 DSH 默认模型，请确认支持图片并核对数据去向。仅复验可信作品。模型回传文本将保存在本机，同一制作台的登录用户可回看。</small>
-<button id="start" class="primary">加入串行队列</button><div id="error" role="alert"></div></dialog>
-<dialog id="retry"><h2>调整当前任务</h2><p id="retryName"></p><label>单次输出上限（tokens）<input id="limit" type="number" min="512" max="131072"></label><p class="muted">仅对本任务生效。请同时核对模型服务端的输出限制。继续时将重新读取 DSH 默认模型。</p><p id="retryError" class="warn"></p><div class="row" style="margin-top:16px"><button onclick="$('retry').close()">取消</button><button id="again">保存并继续</button></div></dialog>
-<main><aside><h2>任务列表</h2><div id="list"></div></aside>
-<section><div id="empty"><h2>让每个核心模块先单独接受检查</h2><p>制作台会逐个完成独立预览、回装对照和最终打包。每次审查都会把真实截图送到独立的模型请求中。</p><small>已有项目放入工作目录的 imports 子目录后刷新本页。只读复验不会改写原件。</small></div><article id="watch" hidden>
- <div class="row"><h3>模型回传</h3><select id="history" aria-label="查看模型请求"></select></div>
- <p id="why" role="status"></p>
- <div id="usage"></div>
- <div class="row controls">
-  <small id="origin"></small>
-  <label><input type="checkbox" id="tail" checked> 自动跟随</label>
- </div>
- <div class="streams">
-  <div><div class="row"><strong id="thinkCount">推理</strong><button data-copy="reasoning">复制</button></div><pre id="reasoning" tabindex="0"></pre></div>
-  <div><div class="row"><strong id="answerCount">正文</strong><button data-copy="text">复制</button></div><pre id="text" tabindex="0"></pre></div>
- </div>
- <small id="streamError" role="alert"></small>
-</article>
-<div id="body"></div></section></main>
+<header><h1>3D 制作台 <small> / 原生会话</small></h1><select aria-label="选择作品" hidden></select></header>
+<p id="sync" role="status">读取进度中…</p><div id="body"></div>
+<dialog><button>关闭</button><img alt="验收截图"><pre></pre></dialog>
 <script>
-const $=id=>document.getElementById(id)
-const fields=['tokens','retries','width','height']
-const esc=x=>String(x??'').replace(/[&<>"']/g,k=>'&#'+k.charCodeAt(0)+';')
-let selected='',stamp='',busy=false
-async function api(op,data){
- const res=await fetch('?op='+op,data?{method:'POST',headers:{'X-Three-Studio':'1','Content-Type':'application/json'},body:JSON.stringify({op,...data})}:{})
- const obj=await res.json()
- if(!res.ok)throw Error(obj.error||res.status)
- return obj
-}
-let first=true, snapshot=[], lastLive, sampled
-$('new').onclick=()=>$('form').showModal()
-const time=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
-const duration=ms=>Math.floor(ms/60000)+' 分 '+String(Math.floor(ms/1000)%60).padStart(2,'0')+' 秒'
-const panel=$('watch')
-let observed='',chosen='',cursor='',revision=0,finishedTrace=false,version=0,loading=false
-const partNames=['reasoning','text']
-const number=n=>Number.isFinite(n)?n.toLocaleString():'未报告'
-function clearTrace(){
- version++
- cursor='';revision=0;finishedTrace=false
- for(const k of [...partNames,'why','origin','streamError','usage'])$(k).textContent=''
- $('thinkCount').textContent='推理';$('answerCount').textContent='正文'
- $('tail').checked=true
-}
-function selectTrace(j){
- const history=j.requests||[]
- const changed=observed!==j.id
- if(changed){observed=j.id;chosen=''}
- panel.hidden=!history.length
- if(!history.length){clearTrace();return}
- const prev=$('history').value
- const rev=history.slice().reverse()
- $('history').replaceChildren(new Option('跟随最新请求',''),...rev.map(x=>new Option(time(x.started)+' · '+x.role+(x.finish?' · '+x.finish:''),x.id)))
- $('history').value=changed?'':prev
- const id=$('history').value||history.at(-1).id
- if(id!==chosen||changed){chosen=id;clearTrace()}
- fetchTrace()
-}
-$('history').onchange=()=>selectTrace(snapshot.find(j=>j.id===observed))
-$('tail').onchange=()=>{if($('tail').checked)for(const k of partNames)$(k).scrollTop=$(k).scrollHeight}
-for(const k of partNames)$(k).onscroll=()=>{
- const box=$(k)
- if(box.scrollTop+box.clientHeight<box.scrollHeight-12)$('tail').checked=false
-}
-for(const btn of panel.querySelectorAll('[data-copy]'))btn.onclick=async()=>{
- const el=$(btn.dataset.copy)
- try{
-   if(!navigator.clipboard)throw Error()
-   await navigator.clipboard.writeText(el.textContent)
-   btn.textContent='已复制'
- }catch{
-   const range=document.createRange()
-   range.selectNodeContents(el);getSelection().removeAllRanges();getSelection().addRange(range)
-   btn.textContent='已选中，请手动复制'
+const $=q=>document.querySelector(q),pick=$('select'),box=$('#body'),modal=$('dialog')
+const el=(tag,t)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;return e}
+let jobs=[],last=''
+function draw(){
+ const j=jobs.find(x=>x.uuid===pick.value)||jobs[0]
+ box.replaceChildren()
+ if(!j){box.append(el('section','还没有原生任务。请在 DSH 新对话中描述想要制作的 3D 作品，规划建档后会在此显示。'));return}
+ const done=j.modules.filter(m=>m.status==='已通过').length
+ const top=el('section'),bar=el('progress')
+ bar.max=j.modules.length+1;bar.value=done+Number(j.status==='已完成')
+ top.append(el('h2',j.title),el('b',j.status+' · 模块 '+done+' / '+j.modules.length),bar,el('small','最近记录 '+new Date(j.updated).toLocaleString()+' · 返工与继续请回原对话操作'))
+ const grid=el('main')
+ for(const m of [...j.modules,j.final]){
+  const card=el('article'),row=el('div'),tag=el('b',m.status)
+  row.className='line';if(m.status==='待返工')tag.className='warn'
+  row.append(el('h2',m.name||'整合与最终验收'),tag)
+  card.append(row,el('p',(m.agent||'未分配')+' · 截图 '+m.round+' 轮'))
+  if(m.summary)card.append(el('div',m.summary))
+  for(const record of [...(m.history||[m])].reverse()){
+  if(!record.views?.length)continue
+  const section=el('details'),pics=el('div');pics.className='pics'
+  section.open=record.round===m.round
+  section.append(el('summary','第 '+record.round+' 轮截图'))
+  for(const k of record.views){
+   const im=el('img');im.loading='lazy';im.alt=k;im.src='?'+new URLSearchParams({op:'image',id:j.uuid,key:k})
+   im.onclick=()=>{$('dialog pre').textContent='';$('dialog img').hidden=false;$('dialog img').src=im.src;modal.showModal()};pics.append(im)
+  }
+  section.append(pics)
+  for(const key of record.files||[]){
+    const btn=el('button',key.endsWith('.js.txt')?'查看源码':'增强稿')
+    btn.onclick=async()=>{
+      $('dialog img').hidden=true;$('dialog pre').textContent='读取中';modal.showModal()
+      try{const r=await fetch('?'+new URLSearchParams({op:'text',id:j.uuid,key}));$('dialog pre').textContent=await r.text()}
+      catch{$('dialog pre').textContent='读取失败'}
+    }
+    section.append(btn)
+  }
+  card.append(section)
+  }
+  grid.append(card)
  }
- setTimeout(()=>btn.textContent='复制',1800)
+ const log=el('ol')
+ for(const e of j.events){const li=el('li');li.append(el('time',new Date(e.at).toLocaleTimeString()),el('b',e.who+'  '),document.createTextNode(e.msg));log.append(li)}
+ box.append(top,grid,el('footer','最近操作'),log)
 }
-async function fetchTrace(){
- if(!chosen||finishedTrace||loading||panel.hidden||document.hidden||observed!==selected)return
- const v=version
- loading=true
+$('dialog button').onclick=$('dialog img').onclick=()=>modal.close();pick.onchange=draw
+async function poll(){
  try{
-   const q=new URLSearchParams({id:observed,request:chosen,cursor,rev:revision,
-     reasoning:$('reasoning').textContent.length,text:$('text').textContent.length})
-   const t=await api('trace&'+q)
-   if(v!==version||observed!==selected||t.id!==chosen)return
-   cursor=t.id;revision=t.revision;finishedTrace=!!t.ended
-   $('streamError').textContent=''
-   for(const k of partNames){
-     const el=$(k)
-     if(t.reset)el.textContent=t[k]
-     else if(t[k])el.append(t[k])
-     if($('tail').checked)el.scrollTop=el.scrollHeight
-   }
-   const a=$('reasoning').textContent.length,b=$('text').textContent.length
-   $('thinkCount').textContent='推理 · '+number(a)+' 字符'
-   $('answerCount').textContent='正文 · '+number(b)+' 字符'
-   const limited=['max-tokens','length'].includes(t.finish)
-   const status=limited?'已截断':t.finish==='stop'?'已完成':t.finish==='paused'?'已暂停':t.finish?'已中断':b?'正在输出正文':a?'正在推理':'等待模型回传'
-   const detail=limited?(!b&&a?'本次只收到推理文本，尚未收到正文。':b?'已收到部分正文，请查看末尾是否停在 JSON 或代码中间。':'本次没有可用文本。'):''
-   $('why').textContent=t.role+' · '+status+(t.finish?' ('+t.finish+')':'')+'　'+detail
-   $('why').className=limited?'warn':''
-   const u=t.usage
-   const empty=!u.inputTokens&&!u.outputTokens&&!u.totalTokens&&(a||b)
-   const input=empty?undefined:u.inputTokens,output=empty?undefined:u.outputTokens
-   $('usage').textContent='请求上限 '+number(t.limit)+'　输入 '+number(input)+'　输出 '+number(output)+'　其中推理 '+number(u.reasoningTokens)+'　单位为 token'
-   $('origin').textContent=t.model+' · '+time(t.started)+(t.ended?' · 用时 '+duration(t.ended-t.started):'')+' · 输入文本 '+number(t.inputChars)+' 字符 · 用量以 DSH 回报为准'
- }catch(e){if(v===version)$('streamError').textContent=e.message}
- finally{loading=false}
+  const r=await fetch('?op=jobs',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+  if(!r.ok)throw Error()
+  const raw=await r.text()
+  if(raw!==last){
+   const prev=pick.value;jobs=JSON.parse(raw);pick.replaceChildren()
+   for(const j of jobs)pick.add(new Option(j.title+' · '+j.status+' · '+j.uuid.slice(0,6),j.uuid))
+   pick.hidden=!jobs.length;if(jobs.some(j=>j.uuid===prev))pick.value=prev
+   draw();last=raw
+  }
+  $('#sync').textContent='只读监控 · 每 3 秒同步 · '+jobs.length+' 个作品'
+ }catch{$('#sync').textContent='同步中断，正在重试。当前显示上次记录。'}
+ finally{setTimeout(poll,3000)}
 }
-setInterval(fetchTrace,400)
-
-function activeBuild(j,r){
- const next=j.current||j.modules?.[j.locked.length]?.id
- return !r||!r.title.endsWith(' · '+next)
-}
-function tick(){
- if(!lastLive||!$('elapsed'))return
- const diff=Date.now()-sampled
- $('elapsed').textContent=duration(lastLive.elapsed+diff)
- $('stream').textContent=lastLive.chars?lastLive.chars.toLocaleString()+' 字符':lastLive.reasoning?'正在推理':'等待首段输出'
- $('recent').textContent=lastLive.idle==null?'尚未收到':Math.floor((lastLive.idle+diff)/1000)+' 秒前'
-}
-setInterval(tick,1000)
-const tone=j=>j.status==='需处理'?'issue':['运行中','已通过'].includes(j.status)?'active':''
-const chip=j=>'<span class="chip '+tone(j)+'">'+esc(j.status)+'</span>'
-async function update(){
- if(busy)return
- busy=true
- try{
- const [jobs,info]=await Promise.all([api('jobs'),api('info')])
- snapshot=jobs
- showSelection(info)
- $('net').textContent='● 已连接　运行 '+jobs.filter(j=>j.status==='运行中').length+'　排队 '+jobs.filter(j=>j.status==='等待中').length
- if(first){first=false;if(!jobs.length&&!$('form').open)$('form').showModal()}
- const j=jobs.find(j=>j.id===selected)||jobs.find(j=>j.status==='运行中')||jobs[0]
- if(!j)return
- selected=j.id
- lastLive=j.live;sampled=Date.now()
- const key=JSON.stringify(jobs.map(x=>({...x,live:x.live?.since})))+selected
- if(key===stamp){tick();return}
- stamp=key
- $('empty').hidden=true
- $('list').innerHTML=jobs.map(x=>'<button class="job '+(selected===x.id?'selected':'')+'" data-job="'+x.id+'"><strong>'+esc(x.title)+'</strong>'+chip(x)+' <small>'+esc(x.source?'复验':x.modules?.length?x.locked.length+'/'+x.modules.length+' 模块':x.status==='等待中'?'排队':esc(x.phase?.title||'规划'))+'</small></button>').join('')
- const total=j.modules?.length||0
- const btn=['等待中','运行中'].includes(j.status)?'<button data-op="pause">暂停</button>':['已暂停','需处理'].includes(j.status)?'<button data-op="adjust">调整上限</button><button data-op="resume">继续任务</button>':''
- const runs=j.runs.slice().reverse().map(r=>{
- const count=r.counts||{}
- return '<details data-key="'+r.id+'" '+(r.id===j.runs.at(-1).id?'open':'')+'><summary>'+esc(r.title)+'　'+r.id+'　<span class="'+(r.ok?'ok':'warn')+'">'+(r.ok?'通过':'未通过或待验')+'</span></summary>'+
- '<small>几何通过 '+(count.PASS||0)+'　失败 '+(count.FAIL||0)+'　警告 '+(count.WARN||0)+'　未知 '+(count.UNKNOWN||0)+'</small>'+
- '<div class="gallery">'+r.views.map(v=>{
- const u='?op=image&id='+j.id+'&run='+r.id+'&file='+encodeURIComponent(v.file)
- return '<figure><a href="'+u+'" target="_blank" rel="noopener"><img loading="lazy" alt="'+esc(v.id)+'" src="'+u+'"></a><figcaption>'+esc(v.id)+' · '+esc(({pass:'通过',fail:'失败',unseen:'未确认'})[v.result]||'待审')+'<p class="muted">'+esc(v.observation)+'</p><p class="warn">'+esc(v.repair)+'</p></figcaption></figure>'
- }).join('')+'</div><p>'+esc(r.summary?.observation)+'</p>'+(r.findings?.length?'<details><summary>检查明细</summary><pre>'+esc(r.findings.map(x=>JSON.stringify(x)).join('\n'))+'</pre></details>':'')+'</details>'
- }).join('')
- const last=j.events.at(-1)?.msg||''
- const run=j.runs.at(-1),role=j.live?.role||''
- const review=!!j.source,finished=j.status==='已通过',queued=j.status==='等待中'
- const stage=review?0:j.phase?j.phase.step-1:!total?0:total===j.locked.length?4:activeBuild(j,run)?1:/^(制作 |专项任务书)/.test(role)?1:run?.title.startsWith('最终')?4:run?.title.startsWith('回装')?3:run?.title.startsWith('独立')?2:1
- const steps=review?['只读复验','报告']:j.stages||['拆分规划','独立制作','独立验收','回装对照','最终验收']
- const index=finished?steps.length:queued?-1:stage
- const names=steps.map((s,i)=>'<div class="'+(i===index?'now':i<index?'done':'')+'">'+(i<index?'✓ ':i+1+' ')+s+'</div>').join('')
- const interrupted=j.truncated
- const limited=j.status==='需处理'&&interrupted&&/max[-_]tokens|未完整返回 length/i.test(last)
- const status=finished?'所有检查已通过':queued?'已加入队列':j.status==='已暂停'?'任务已暂停':j.status==='需处理'?'需要处理':role||j.phase?.title||run?.title||'正在准备任务'
- const hint=finished?'可下载已验收的单文件 HTML。':queued?'前面的任务结束后自动开始。':j.status==='已暂停'?'已通过的模块会保留。继续时重新执行尚未完成的步骤。':j.status==='需处理'?(/max[-_]tokens|未完整返回 length/i.test(last)?'本次请求达到输出上限，模型没有返回完整结果。':last):role==='拆分规划'?'正在读取需求并划分制作任务。规划完成后，这里将显示每个模块的制作和验收进度。':role?'正在请求模型，返回结果后自动检查。':last
- const stats=j.live?'<div class="stats"><div><small>本次请求用时</small><strong id="elapsed"></strong></div><div><small>正文输出</small><strong id="stream"></strong></div><div><small>最近收到内容</small><strong id="recent"></strong></div><div><small>单次输出上限</small><strong>'+Number(j.tokens).toLocaleString()+'</strong></div></div>':''
- const note=limited?'<article class="note"><strong>'+time(interrupted.at)+'　输出达到上限（max-tokens）</strong><p>该次请求未完整返回。'+(j.status==='运行中'?'当前已重新请求。若再次中断，请点击「调整上限」后继续。':'可调整当前任务的输出上限再继续，并检查模型服务端限制。')+'</p></article>':''
- const labels={enhanced:'增强提示词',art:'艺术指导',world:'尺度与接口',division:'模块清单',brief:'任务书',spec:'技术与验收',polish:'精修参数',code:'模块源码',draft:'修复草案'}
- const openButton=k=>{
-   const [key,...rest]=k.split('/')
-   return '<button data-result="'+esc(k)+'">'+esc([labels[key]||key,...rest].join(' · '))+'</button>'
- }
- const assets=[...(j.artifacts||[]),...(j.codes||[]).map(id=>'code/'+id),...(j.drafts||[]).map(id=>'draft/'+id)]
- const results=assets.length?'<details data-key="results" open><summary>阶段成果 · '+assets.length+'</summary><div class="artifacts">'+assets.map(openButton).join('')+'</div></details>':''
- const activeModule=j.phase?.unit||j.current||j.modules?.[j.locked.length]?.id
- const mod=total?'<article><div class="row"><h3>模块进度</h3><b>已回装 '+j.locked.length+' / '+total+'</b></div>'+j.modules.map(m=>'<details class="module" data-key="m'+esc(m.id)+'"><summary><b>'+(j.locked.includes(m.id)?'✓ 已回装':m.id===activeModule?esc(j.status):'待制作')+'</b> '+esc(m.id)+'　'+esc(m.goal.slice(0,36))+'</summary><p>'+esc(m.goal)+'</p></details>').join('')+'</article>':''
- const log='<details data-key="log"><summary>执行日志 · 本地时间</summary>'+j.events.slice().reverse().map(e=>'<p><span class="time">'+time(e.at)+'</span>'+esc(e.msg)+'</p>').join('')+'</details>'
- const state=new Map([...document.querySelectorAll('#body details[data-key]')].map(d=>[d.dataset.key,d.open]))
- const target=$('body')
- const scroll=partNames.map(k=>$(k).scrollTop)
- const same=target.dataset.job===j.id
- target.dataset.job=j.id
- target.innerHTML='<div class="row"><h2 class="title">'+esc(j.title)+'</h2>'+chip(j)+btn+(j.ready?'<a class="button" href="?op=download&id='+j.id+'">下载 HTML</a>':'')+'</div><p class="muted" style="margin-top:8px">'+esc(j.model)+(j.attempt?' · 返修 '+j.attempt:'')+'</p><div class="track">'+names+'</div><article class="hero"><h3>'+esc(status)+'</h3><p>'+esc(hint)+'</p>'+stats+'</article>'+note+results+'<div id="mount"></div>'+mod+runs+log
- $('mount').replaceWith(panel)
- selectTrace(j)
- if(same&&!$('tail').checked)partNames.forEach((k,i)=>$(k).scrollTop=scroll[i])
- if(same)for(const d of target.querySelectorAll('details[data-key]'))if(state.has(d.dataset.key))d.open=state.get(d.dataset.key)
- tick()
- }catch(e){$('net').textContent='连接失败 · '+e.message}finally{busy=false}
-}
-$('src').onchange=()=>{$('extra').hidden=!$('src').value}
-document.onclick=async e=>{
- try{
- const {op,job,result}=e.target.closest('button')?.dataset||{}
- if(result){
-   const id=selected
-   const {value}=await api('artifact&'+new URLSearchParams({id,key:result}))
-   if(id!==selected)return
-   $('resultTitle').textContent=e.target.textContent
-   $('resultText').textContent=typeof value==='string'?value:JSON.stringify(value,null,2)
-   $('result').showModal();$('resultText').scrollTop=0;return
- }
- if(op||job)$('alert').textContent=''
- if(op==='adjust'){
-   const j=snapshot.find(x=>x.id===selected)
-   $('limit').value=j.tokens;$('retryName').textContent=j.title;$('retryError').textContent=''
-   $('retry').dataset.job=j.id;$('retry').showModal();return
- }
- if(job){selected=job;await update()}
- if(op){await api(op,{id:selected});await update()}
- }catch(e){$('alert').textContent=e.message}
-}
-$('again').onclick=async()=>{
- try{
-   await api('resume',{id:$('retry').dataset.job,tokens:Number($('limit').value)})
-   $('retry').close();await update()
- }catch(e){$('retryError').textContent=e.message}
-}
-$('start').onclick=async()=>{
- $('error').textContent='';$('start').disabled=true
- try{
- const config={}
- for(const f of fields)config[f]=Number($(f).value)
- const source=$('src').value
- const j=await api('start',{config,source,prompt:$('prompt').value.trim(),rules:JSON.parse($('rules').value),shots:source&&$('shots').value.trim()?JSON.parse($('shots').value):undefined})
- $('form').close();selected=j.id;await update()
- }catch(e){$('error').textContent=e.message}finally{$('start').disabled=false}
-}
-function showSelection({selection,warning}){
- $('selection').textContent=warning||[selection.provider,selection.model,selection.reasoningEffort].filter(Boolean).join(' / ')
-}
-api('info').then(info=>{
- const {config,imports}=info
- showSelection(info)
- for(const name of imports)$('src').add(new Option('只读复验 · '+name,name))
- for(const f of fields)$(f).value=config[f]
- $('src').onchange();update();setInterval(update,2500)
-}).catch(e=>$('alert').textContent=e.message)
+poll()
 </script></html>

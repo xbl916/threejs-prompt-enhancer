@@ -1,19 +1,19 @@
 {
   "name": "dsh-threejs-studio",
-  "version": "0.2.0",
-  "description": "Three.js 制作台 · 独立制作、逐图审查与回装复核",
+  "version": "0.3.0",
+  "description": "DSH 原生聊天 Three.js 多智能体制作进度与验收监控",
   "type": "module",
   "main": "./index.js",
   "engines": {
     "node": ">=24.22.3"
   },
   "files": [
-    "*.js",
+    "index.js",
+    "client.js",
     "panel.html",
     "cordis.patch.yml",
     "README.md",
-    "test.mjs",
-    "workflow.test.mjs"
+    "monitor.test.mjs"
   ],
   "dsh": {
     "bundle": {
@@ -30,13 +30,8 @@
       ]
     }
   },
-  "dependencies": {
-    "esbuild": "0.21.5",
-    "three": "0.170.0"
-  },
   "scripts": {
-    "test": "node workflow.test.mjs && node test.mjs",
-    "test:extended": "node workflow.test.mjs --browser"
+    "test": "node monitor.test.mjs"
   },
   "exports": {
     ".": "./index.js",
