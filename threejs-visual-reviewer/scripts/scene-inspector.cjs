@@ -33,7 +33,7 @@ function init({profile,config}){
   d.scene.updateMatrixWorld(true);
   d.scene.traverse(o=>{
     for(const key of new Set([o.userData?.audit?.id,o.name].filter(Boolean)))ids.set(key,ids.has(key)?null:o);
-    if(!o.isMesh)return;
+    if(!o.isMesh&&!o.isLine&&!o.isPoints&&!o.isSprite)return;
     const chain=[];let n=o,visible=true;
     while(n&&n!==d.scene){chain.unshift(n.name||n.type);visible=visible&&n.visible;n=n.parent}
     const id=chain.join('/')+'#'+meshes.length;
@@ -50,7 +50,7 @@ function init({profile,config}){
     o.updateWorldMatrix(true,true);
     const min=[Infinity,Infinity,Infinity],max=min.map(x=>-x);
     o.traverse(m=>{
-      if(!m.isMesh||!m.geometry?.attributes.position||!m.matrixWorld.elements.every(Number.isFinite))return;
+      if(!(m.isMesh||m.isPoints||m.isLine||m.isSprite)||!m.geometry?.attributes.position||!m.matrixWorld.elements.every(Number.isFinite))return;
       const g=m.isInstancedMesh?m:m.geometry;
       if(!g.boundingBox)g.computeBoundingBox();
       const b=g.boundingBox.clone().applyMatrix4(m.matrixWorld);

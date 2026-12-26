@@ -69,7 +69,8 @@ export function compose(root,plan,modules,solo){
   fs.mkdirSync(dir,{recursive:true})
   for(const m of modules)fs.writeFileSync(path.join(dir,m.id+'.js'),m.code)
   fs.writeFileSync(path.join(root,'template.html'),'<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow:hidden}canvas{display:block}</style><body><script>/*__BUNDLE__*/</script></body></html>')
-  const cfg={solo,eye:plan.eye,target:plan.target,modules:modules.map(({id,center,span})=>({id,center,span}))}
+  const cfg={solo,eye:plan.polish?.eye??plan.eye,target:plan.polish?.target??plan.target,polish:plan.polish,
+    modules:modules.map(({id,center,span,kind})=>({id,center,span,kind}))}
   const source=modules.map((m,i)=>'import f'+i+' from "./'+m.id+'.js"').join('\n')+
     '\nimport * as T from "three"\nimport {OrbitControls} from "three/addons/controls/OrbitControls.js";\n'+
     '('+runtime.toString()+')(T,OrbitControls,'+JSON.stringify(cfg)+',['+modules.map((_,i)=>'f'+i)+']);'
@@ -91,12 +92,30 @@ function runtime(T,Controls,cfg,factories){
   const ambient=new T.HemisphereLight(0xffffff,0x9e9aa9,1.25)
   scene.add(key,ambient)
   const registry=new Map(),updates=[]
+  window.__THREE_GAME_DIAGNOSTICS__=Object.create(null)
   cfg.modules.forEach(({id},i)=>{
+    window.__THREE_GAME_DIAGNOSTICS__[id]={}
     const group=new T.Group()
     group.name=id;registry.set(id,group);scene.add(group)
     const update=factories[i]({THREE:T,scene,group,registry,camera,renderer,key,ambient,controls})
     if(typeof update==='function')updates.push(update)
   })
+  if(cfg.solo&&cfg.modules[0].kind==='lighting'){
+    const {center,span}=cfg.modules[0]
+    for(const [side,roughness] of [[-1,.18],[1,.85]]){
+      const probe=new T.Mesh(new T.SphereGeometry(span*.18,48,32),new T.MeshStandardMaterial({color:0xbababa,roughness}))
+      probe.position.set(...center).add(new T.Vector3(side*.16,0,-side*.16).multiplyScalar(span))
+      scene.add(probe)
+    }
+  }
+  if(cfg.polish){
+    if(cfg.polish.keyColor)key.color.set(cfg.polish.keyColor)
+    if(cfg.polish.skyColor)ambient.color.set(cfg.polish.skyColor)
+    if(cfg.polish.groundColor)ambient.groundColor.set(cfg.polish.groundColor)
+    renderer.toneMappingExposure*=cfg.polish.exposure
+    key.intensity*=cfg.polish.keyScale
+    ambient.intensity*=cfg.polish.ambientScale
+  }
   let paused=false,time=0,offset=performance.now()
   function pose(name){
     const item=cfg.modules.find(x=>name==='front_'+x.id||name==='back_'+x.id)

@@ -7,7 +7,9 @@
 |[threejs-prompt-enhancer](SKILL.md)|把创意改成带镜头、材质、渲染和验收要求的中文提示词|根目录单个 SKILL.md|
 |[threejs-visual-reviewer](threejs-visual-reviewer/README.md)|浏览器截图、报错与空白检测、像素回归、模拟输入、证据检查、看图复盘|独立目录，Node.js 20+、Playwright、pngjs、Chromium|
 
-## 可选插件 · [DSH 三维制作台](dsh-threejs-studio/README.md)
+## 可选插件 · [DSH 三维制作台 0.2.0](dsh-threejs-studio/README.md)
+
+输入自然语言即可自动完成提示词增强、艺术设计、技术规划、分块制作和回装验收。模型自主制订适合题材的尺寸和判据。点击「阶段成果」查看各步结果。**从旧版升级请同步更新两个技能、审查脚本及插件。**
 
 [复制给 DSH 安装或升级](dsh-threejs-studio/README.md#直接交给-dsh-安装或升级)。自动跟随 DSH 默认提供方、模型和推理强度。请确认默认模型支持多图输入。登录后点击左侧 **3D 制作台**，直接在 DSH 内配置任务，监看独立制作、逐图复核、返修和回装。「模型回传」可实时查看推理、正文和服务端用量，支持回看截断请求。按钮显示未完成任务数，原路径 `/threejs-studio` 仍可用。[从旧版升级](dsh-threejs-studio/README.md#从旧版本升级)。普通聊天保持原样。预览版按 DSH 0.3.0-rc.3 接口开发，真机联调范围见插件说明。原有两个技能可继续单独使用，下面的技能升级命令不会安装插件。
 

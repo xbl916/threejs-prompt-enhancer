@@ -1,7 +1,7 @@
 import http from 'node:http'
 import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
-import {Studio,validatePlan,invoke} from './engine.js'
+import {Studio} from './engine.js'
 import {json,save,sha,read,fingerprint} from './build.js'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -12,7 +12,7 @@ delete process.env.DSH_THREE_PROVIDER
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'studio-test-'))
 const skills=process.env.DSH_THREE_SKILLS||path.resolve('..')
 const plan={contract:'Y 向上，中央一个红色长方体',eye:[4,2,6],target:[0,0,0],modules:[{id:'shell',goal:'红色盒体，宽两米',center:[0,0,0],span:3,dimensions:[{object:'casePart',axis:'x',min:1.9,max:2.1}]}]}
-assert.throws(()=>validatePlan({...plan,modules:[{...plan.modules[0],dimensions:[]}]}))
+
 plan.modules.push({id:'plinth',goal:'底座',center:[0,-.6,0],span:4,dimensions:[{object:'basePart',axis:'x',min:2.9,max:3.1}]})
 let generated=0,images=0,pairs=0
 const config={provider:'fixture',model:'test',tokens:4096,width:400,height:260,retries:1}
@@ -34,7 +34,18 @@ const ctx={agentDefaultModel,attachments:{async saveImage({data,mediaType}){asse
     generated++
     text='export default function({THREE:T,group}){const m=new T.Mesh(new T.BoxGeometry('+(generated===1?1:2)+',1,1),new T.MeshStandardMaterial({color:0xff3311}));m.name="casePart";group.add(m)}'
     if(generated===3)text='export default function({THREE:T,group}){const m=new T.Mesh(new T.BoxGeometry(3,.2,2),new T.MeshStandardMaterial({color:0x4488ff}));m.position.y=-.6;m.name="basePart";group.add(m)}'
-  }else if(req.system.startsWith('仅规划'))text=JSON.stringify(plan)
+  }else if(req.system.includes('本次只修正指定字段')){
+    assert.equal(JSON.parse(parts[0].text).field,'dimensions')
+    text=JSON.stringify({value:plan.modules[0].dimensions})
+  }else if(req.system.includes('{contract,eye,target}'))text=JSON.stringify({...plan,modules:undefined})
+  else if(req.system.includes('依赖组在前'))text=JSON.stringify({modules:plan.modules.map(({id,goal})=>({id,goal,kind:'physical'}))})
+  else if(req.system.includes('字段 method')){
+    const unit=JSON.parse(parts[0].text).module.id
+    text=JSON.stringify({...plan.modules.find(m=>m.id===unit),method:'遵守尺寸',criteria:['检查结构与比例'],...(unit==='shell'?{dimensions:[]}:{})})
+  }else if(req.system.includes('keyScale')){
+    assert.equal(parts[1].type,'image')
+    text=JSON.stringify({reason:'保留造型，微调亮度',keyScale:1,exposure:1.02,ambientScale:1})
+  }
   else text='在中间制作红色盒体，校验两米宽度'
   yield {type:'text-delta',text}
   yield {type:'block-end',block:{type:'text',text}}
@@ -59,6 +70,10 @@ if(process.argv[2]){
   await wait(s)
   console.log(j.status,j.events.slice(-3),generated,images)
   assert.equal(j.status,'已通过');assert.equal(k.status,'已暂停')
+  assert.equal(j.artifacts['spec/shell'].dimensions[0].object,'casePart')
+  assert.equal(j.requests.filter(r=>r.role==='模块拆分').length,1)
+  assert.equal(j.requests.filter(r=>r.role.startsWith('局部修复')).length,1)
+  assert.equal(j.artifacts.polish.exposure,1.02)
   assert.equal(generated,3);assert.equal(pairs,8);assert.equal(j.accepted.length,2);assert(images>=25)
   assert(!j.runs[0].ok&&j.runs.length===6&&j.runs.slice(1).every(r=>r.ok))
   s=new Studio(ctx,root,skills)
@@ -124,7 +139,12 @@ assert.deepEqual(registrations['sidebar.panellist'],['threejs-studio','3D 制作
 assert.equal(registrations['sidebar.panellist.trailing'][0],registrations.main[0])
 console.log('PASS navigation slots, same-origin frame, count excludes completed tasks')
 await p.waitForSelector('.job',{timeout:5000})
-await p.waitForSelector('#body img')
+await p.locator('.job').filter({hasText:'测试模块'}).click()
+await p.waitForSelector('#body img',{timeout:7000})
+assert.equal(await p.locator('.track div').count(),11)
+await p.locator('[data-result="spec/shell"]').click()
+await p.locator('#resultText').filter({hasText:'casePart'}).waitFor({timeout:5000})
+await p.locator('#result button').click()
 await p.screenshot({path:path.join(root,'panel.png')})
 const jobs=await (await fetch(url+'?op=jobs')).json()
 for(const j of jobs){
@@ -161,7 +181,7 @@ assert.equal(await p.locator('#text img').count(),0)
 assert.equal(await p.locator('#reasoning').textContent(),'test')
 assert.match(await p.locator('#usage').textContent(),/输出 456.*推理 未报告/)
 const current=(await (await fetch(url+'?op=jobs')).json())[0]
-assert.equal(current.truncated.role,'拆分规划')
+assert.equal(current.truncated.role,'提示词增强')
 assert.equal(current.requests.length,2)
 await p.waitForSelector('[data-op="resume"]',{timeout:6000})
 await p.selectOption('#history',current.requests[0].id)

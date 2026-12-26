@@ -1,3 +1,4 @@
+import {stages} from './workflow.js'
 import {portion} from './trace.js'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -12,6 +13,8 @@ export const route='/threejs-studio'
 const page=read(new URL('./panel.html',import.meta.url))
 const owner=process.env
 const summary=(j,live)=>({id:j.id,title:(j.prompt.match(/(?:^|\s)#\s+([^\n]+)/)?.[1]||j.prompt.split('\n').find(l=>l.trim())||'未命名').trim().slice(0,65),
+  phase:j.phase,stages,artifacts:Object.keys(j.artifacts||{}),drafts:Object.keys(j.drafts||{}),
+  codes:[...j.accepted,j.candidate,...(j.reserve||[])].filter(m=>m?.code).map(m=>m.id),
   requests:j.requests||[],tokens:j.config.tokens,live:live?.id===j.id?{...live,elapsed:Date.now()-live.since,idle:live.last?Date.now()-live.last:null}:null,
   truncated:j.truncated,current:j.candidate?.id,attempt:j.attempt||0,
   status:j.status,source:j.source,model:j.status==='等待中'?'开工时跟随 DSH':[...(j.selection?[j.selection.provider,j.selection.model,j.selection.reasoningEffort]:[j.config.model])].filter(Boolean).join(' / '),
@@ -39,13 +42,27 @@ export function handler(ctx,s){
           for(const job of s.jobs.values())if(['等待中','运行中','已暂停','需处理'].includes(job.status))pending++
           return reply({pending})
         }
-        if(op==='jobs')return reply([...s.jobs.values()].reverse().map(j=>summary(j,s.live)))
+        if(op==='jobs')return reply([...s.jobs.values()].reverse().sort((a,b)=>(b.events[0]?.at||'').localeCompare(a.events[0]?.at||'')).map(j=>summary(j,s.live)))
         if(op==='info'){
           let selection,warning
           try{selection=currentModel(ctx)}catch(e){warning=e.message}
           return reply({selection,warning,config:cfg(),imports:fs.readdirSync(path.join(s.root,'imports'),{withFileTypes:true}).filter(d=>d.isDirectory()&&/^[a-zA-Z][a-zA-Z0-9_-]{0,36}$/.test(d.name)).map(d=>d.name)})
         }
         const job=s.jobs.get(q.get('id'));assert(job,'任务不存在')
+        if(op==='artifact'){
+          const key=q.get('key')
+          assert(key,'缺少成果标识')
+          if(key.startsWith('code/')){
+            const m=[...job.accepted,job.candidate,...(job.reserve||[])].find(m=>m?.id===key.slice(5))
+            assert(m?.code,'源码尚未生成')
+            return reply({value:m.code})
+          }
+          const draft=key.startsWith('draft/')
+          const store=draft?job.drafts:job.artifacts
+          const name=draft?key.slice(6):key
+          assert(store&&Object.hasOwn(store,name),'无对应成果')
+          return reply({value:store[name]})
+        }
         if(op==='trace'){
           const key=q.get('request')
           const entry=key?job.requests?.find(x=>x.id===key):job.requests?.at(-1)

@@ -52,6 +52,11 @@ module.exports=function geometry({meshes,emit}){
     if(normal)emit('WARN','geometry.normals',id,{normal});
     const index=i=>g.index?g.index.getX(i):i;
     const count=g.index?.count??a.count;
+    if(o.isPoints||o.isLine||o.isSprite){
+      for(let i=0;i<count;i++)if(!Number.isInteger(index(i))||index(i)<0||index(i)>=a.count)badIndex++;
+      if(badIndex)emit('FAIL','geometry.index',id,{badIndex});
+      continue;
+    }
     for(let i=0;i+2<count;i+=3){
       const p=index(i),q=index(i+1),r=index(i+2);
       if(Math.min(p,q,r)<0||Math.max(p,q,r)>=a.count){badIndex++;continue}

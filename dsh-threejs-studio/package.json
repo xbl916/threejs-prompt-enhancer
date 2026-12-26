@@ -1,6 +1,6 @@
 {
   "name": "dsh-threejs-studio",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Three.js 制作台 · 独立制作、逐图审查与回装复核",
   "type": "module",
   "main": "./index.js",
@@ -12,7 +12,8 @@
     "panel.html",
     "cordis.patch.yml",
     "README.md",
-    "test.mjs"
+    "test.mjs",
+    "workflow.test.mjs"
   ],
   "dsh": {
     "bundle": {
@@ -34,7 +35,8 @@
     "three": "0.170.0"
   },
   "scripts": {
-    "test": "node test.mjs"
+    "test": "node workflow.test.mjs && node test.mjs",
+    "test:extended": "node workflow.test.mjs --browser"
   },
   "exports": {
     ".": "./index.js",
