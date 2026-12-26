@@ -1,12 +1,12 @@
-# DSH 三维制作台 0.1.0 · 预览版
+# DSH 三维制作台 0.1.1 · 预览版
 
-用于同一套 DSH、本地视觉模型和[两个中文 Skill](../README.md)的独立网页。登录 DSH Web 后，在同一域名和端口打开 `/threejs-studio`。任务从页面启动，普通聊天及其他工具的写文件行为不受干预。
+用于同一套 DSH、默认视觉模型和[两个中文 Skill](../README.md)的独立网页。登录 DSH Web 后，在同一域名和端口打开 `/threejs-studio`。任务从页面启动，普通聊天及其他工具的写文件行为不受干预。
 
 ## 直接交给 DSH 安装或升级
 
 ```text
 请在当前 Web profile 的 DSH 宿主环境安装 https://github.com/xbl916/threejs-prompt-enhancer 的 dsh-threejs-studio。
-读取仓库根说明和 dsh-threejs-studio/README.md。核对当前版本、现有两个技能的位置与本地视觉模型。保留现有配置、旧插件和作品的备份。按文档升级两套技能，在插件子目录运行 npm install、npm test 和 npm pack。使用当前 profile 的 plugin_manager 检查并安装生成的本地 tgz 绝对路径，仅启用这个插件。保留原本的本地 Qwen4 服务配置，不启用外部模型。若需要重新加载，先保存工作并说明影响。
+读取仓库根说明和 dsh-threejs-studio/README.md。核对当前版本、现有两个技能的位置与 DSH 默认模型。保留现有配置、旧插件和作品的备份。按文档升级两套技能，在插件子目录运行 npm install、npm test 和 npm pack。使用当前 profile 的 plugin_manager 检查并安装生成的本地 tgz 绝对路径，仅启用这个插件。直接跟随 DSH 默认提供方、模型和推理强度。不要填写固定模型名，不要新增提供方，不要修改 DSH 默认模型或设置模型锁。若已有管理员限制冲突请报告。若需要重新加载，先保存工作并说明影响。
 检查插件激活、登录后页面、模型选择和真实图片输入，用下文小样完成一次真实推理。反馈实际入口、版本、各阶段结果及尚未验证的项目。测试失败时保留错误及日志，不要把模拟测试当作真机通过。
 ```
 
@@ -31,8 +31,16 @@ printf '%s/%s\n' "$PWD" "$archive"
 ```
 
 2. 将最后打印的 **tgz 绝对路径** 交给当前 Web profile 的插件管理器检查、安装并启用。升级也使用新的本地包，保留上一版 tgz。确保加载了包内 cordis.patch.yml 中的 threejs-studio 行。按宿主提示重新加载或重启。不要把整个仓库当作 npm 包。
-3. 登录 Web 后打开上述路径。404 时检查激活记录、Web profile、反代是否转发该路径并保留 Host。模型列表为空时先核对宿主提供方。选择本地 vLLM 对应的提供方，模型栏填写实际 served-model-name，例如 `Qwen3.5-VL`。每次入队保存配置，修改后只影响新任务。
+3. 登录 Web 后打开上述路径。404 时检查激活记录、Web profile、反代是否转发该路径并保留 Host。核对面板显示的提供方、模型和推理强度是否与 DSH 默认设置一致。确认该模型支持多图输入。
 4. 回滚时暂停队列，从同一 profile 禁用或移除插件并重载，需要时重装备份包。任务目录另行备份，卸载插件不会主动删除任务。
+
+### 模型跟随策略
+
+从 0.1.1 起，制作台直接读取 [DSH 的默认模型服务](https://github.com/deepseek-ai/deepseek-harness/blob/6ad8a335721917716107748dce832d918432e839/packages/core/agent-default-model/src/index.ts) 的 `currentSelection()`。网页独立于聊天会话，单个会话的临时覆盖只有在写入默认设置时才影响制作台。未指定推理强度时沿用提供方默认值。
+
+- 页面每 2.5 秒刷新默认值。新建和排队任务在实际开工时读取，运行中固定本轮选择。要在中途换模型，暂停任务、修改 DSH 默认值，确认面板更新后继续。之前通过的模块继续保留。
+- 旧版 settings.json 中的提供方和模型自动忽略。历史任务仍显示原记录，恢复时重新读取 DSH。默认模型缺失或与管理员限制冲突时停止，绝不回退到其他提供方。
+- 需求、代码和图片会发往任务开工或恢复时的默认模型。若需完全本地处理，请确保 DSH 默认提供方为本地服务，切换外部服务前先暂停排队任务。
 
 ### 宿主进程环境变量
 
@@ -40,8 +48,8 @@ printf '%s/%s\n' "$PWD" "$archive"
 |---|---|
 |DSH_THREE_ROOT|持久化任务目录，默认在 DSH_HOME 下的 threejs-studio，未设 DSH_HOME 时使用 ~/.dsh/threejs-studio|
 |DSH_THREE_SKILLS|两个技能的共同父目录，默认同上根目录的 skills。也支持已给审查器安装依赖的仓库根目录|
-|DSH_THREE_PROVIDER|推荐指定本地提供方 ID。未设时页面可选择 DSH 注册的任意提供方|
-|DSH_THREE_MODEL|可选，锁定服务模型名。未设时初始值 Qwen3.5-VL 可编辑|
+|DSH_THREE_PROVIDER|可选的管理员限制。只允许匹配此 ID 的 DSH 默认提供方，通常留空|
+|DSH_THREE_MODEL|可选的管理员限制。只允许匹配此名称的默认模型，通常留空|
 |REVIEW_CHROMIUM|可选，浏览器可执行文件绝对路径|
 |REVIEW_SOFTWARE|无可用 GPU 的可信测试环境可设 1 使用 SwiftShader|
 
@@ -74,7 +82,7 @@ printf '%s/%s\n' "$PWD" "$archive"
 
 对照 [DSH rc.3 源码](https://github.com/deepseek-ai/deepseek-harness/tree/6ad8a335721917716107748dce832d918432e839/packages) 的 host/webserver、llm/llm、attachment/attachment、boot/plugin-manager 和 bundle/web-app。插件使用登录路由、独立消息、附件与流式响应。没有修改 DSH 核心或拦截普通聊天。
 
-`npm test` 用模拟宿主和固定模型响应，实际执行 esbuild、Chromium、检查脚本、跨阶段图片配对和页面交互。可选运行 `node test.mjs /原始海之终站解压目录`，测试指定尺寸能否阻止错误放行。仓库不含私人项目。以下记录使用模拟的全通过视觉回答，反映程序检查结果，不代表审美评分。
+`npm test` 用模拟宿主和固定模型响应，实际执行 esbuild、Chromium、检查脚本、跨阶段图片配对、页面交互、旧配置迁移和恢复时换模。可选运行 `node test.mjs /原始海之终站解压目录`，测试指定尺寸能否阻止错误放行。仓库不含私人项目。以下记录使用模拟的全通过视觉回答，反映程序检查结果，不代表审美评分。
 
 |输入|结果|
 |---|---|

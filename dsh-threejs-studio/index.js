@@ -2,22 +2,22 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
-import {Studio} from './engine.js'
+import {Studio,currentModel,preferences} from './engine.js'
 import {fingerprint,read,save,json} from './build.js'
 
 export const name='threejs-studio'
-export const inject=['webServer','llm','attachments']
+export const inject=['webServer','llm','attachments','agentDefaultModel']
 export const route='/threejs-studio'
 const page=read(new URL('./panel.html',import.meta.url))
 const owner=process.env
-const summary=j=>({id:j.id,title:j.prompt.slice(0,80),status:j.status,source:j.source,model:j.config.model,
+const summary=j=>({id:j.id,title:j.prompt.slice(0,80),status:j.status,source:j.source,model:j.status==='等待中'?'开工时跟随 DSH':[...(j.selection?[j.selection.provider,j.selection.model,j.selection.reasoningEffort]:[j.config.model])].filter(Boolean).join(' / '),
   modules:j.plan?.modules,locked:j.accepted.map(x=>x.id),events:j.events.slice(-45),
   runs:j.runs.map(r=>({id:r.id,title:r.title,ok:r.ok,counts:r.counts,findings:r.findings,views:r.views.map(({focus,...v})=>v),summary:r.summary})),
   ready:j.status==='已通过'&&!!j.output})
 
 export function handler(ctx,s){
   const settings=path.join(s.root,'settings.json')
-  const cfg=()=>fs.existsSync(settings)?json(settings):{provider:owner.DSH_THREE_PROVIDER||'',model:owner.DSH_THREE_MODEL||'Qwen3.5-VL',width:960,height:600,tokens:16384,retries:2}
+  const cfg=()=>fs.existsSync(settings)?preferences(json(settings)):{width:960,height:600,tokens:16384,retries:2}
   return async(req,res)=>{
     const send=(type,data,status=200)=>{
       res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
@@ -32,8 +32,9 @@ export function handler(ctx,s){
         const op=q.get('op')
         if(op==='jobs')return reply([...s.jobs.values()].reverse().map(summary))
         if(op==='info'){
-          const providers=ctx.llm.listProviders().filter(x=>!owner.DSH_THREE_PROVIDER||owner.DSH_THREE_PROVIDER===x.id)
-          return reply({providers,config:cfg(),imports:fs.readdirSync(path.join(s.root,'imports'),{withFileTypes:true}).filter(d=>d.isDirectory()&&/^[a-zA-Z][a-zA-Z0-9_-]{0,36}$/.test(d.name)).map(d=>d.name)})
+          let selection,warning
+          try{selection=currentModel(ctx)}catch(e){warning=e.message}
+          return reply({selection,warning,config:cfg(),imports:fs.readdirSync(path.join(s.root,'imports'),{withFileTypes:true}).filter(d=>d.isDirectory()&&/^[a-zA-Z][a-zA-Z0-9_-]{0,36}$/.test(d.name)).map(d=>d.name)})
         }
         const job=s.jobs.get(q.get('id'));assert(job,'任务不存在')
         if(op==='download'){
@@ -57,9 +58,7 @@ export function handler(ctx,s){
       for await(const buf of req){text+=buf;assert(text.length<180000,'请求过大')}
       const data=JSON.parse(text)
       if(data.op==='start'){
-        const c=data.config
-        assert(ctx.llm.listProviders().some(x=>x.id===c.provider)&&(!owner.DSH_THREE_PROVIDER||owner.DSH_THREE_PROVIDER===c.provider),'提供方不可用')
-        assert(!owner.DSH_THREE_MODEL||owner.DSH_THREE_MODEL===c.model,'仅允许管理员指定模型')
+        currentModel(ctx)
         const j=s.start(data);save(settings,j.config);return reply({id:j.id})
       }
       const j=s.jobs.get(data.id);assert(j,'任务不存在')

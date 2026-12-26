@@ -1,6 +1,6 @@
 {
   "name":"dsh-threejs-studio",
-  "version":"0.1.0",
+  "version":"0.1.1",
   "description":"Three.js 制作台 · 独立制作、逐图审查与回装复核",
   "type":"module",
   "main":"./index.js",

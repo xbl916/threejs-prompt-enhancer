@@ -13,11 +13,11 @@ figure{margin:0;min-width:0;overflow-wrap:anywhere}img{width:100%;height:190px;o
 <main><aside><article><h2>制作配置</h2>
 <label>任务类型<select id="src"><option value="">新建作品 · 自动分块制作</option></select></label>
 <label>原始需求或复验目标<textarea rows="5" id="prompt" placeholder="写清主要对象、风格、观察距离和不可改动的要求"></textarea></label>
-<label>DSH 模型提供方<select id="provider"></select></label><label>模型服务名<input id="model"></label>
+<label>自动跟随 DSH 默认模型</label><p id="selection" style="overflow-wrap:anywhere">读取中…</p><small>开工和继续时读取。运行中的任务保持当前模型。</small>
 <div class="grid"><label>单次输出上限<input id="tokens" type="number"></label><label>自动返修次数<input id="retries" type="number"></label><label>截图宽度<input id="width" type="number"></label><label>截图高度<input id="height" type="number"></label></div>
 <label>额外检查规则 JSON<textarea id="rules" rows="2">{}</textarea></label>
 <label id="extra" hidden>复验机位计划 JSON<textarea id="shots" rows="3" placeholder="留空时采集静态主画面"></textarea></label>
-<small>请核对本地提供方。需求、代码和实际截图会发送到所选模型。仅复验可信作品。</small>
+<small>需求、代码和实际截图会发送到 DSH 默认模型，请确认支持图片并核对数据去向。仅复验可信作品。</small>
 <button id="start" class="primary">加入串行队列</button><div id="error" role="alert"></div></article>
 <article><h2>任务记录</h2><div id="list"></div></article></aside>
 <section><div id="empty"><h2>让每个核心模块先单独接受检查</h2><p>制作台会逐个完成独立预览、回装对照和最终打包。每次审查都会把真实截图送到独立的模型请求中。</p><small>已有项目放入工作目录的 imports 子目录后刷新本页。只读复验不会改写原件。</small></div><div id="body"></div></section></main>
@@ -36,7 +36,8 @@ async function update(){
  if(busy)return
  busy=true
  try{
- const jobs=await api('jobs')
+ const [jobs,info]=await Promise.all([api('jobs'),api('info')])
+ showSelection(info)
  $('net').textContent='● 已连接　运行 '+jobs.filter(j=>j.status==='运行中').length+'　排队 '+jobs.filter(j=>j.status==='等待中').length
  const j=jobs.find(j=>j.id===selected)||jobs[0]
  if(!j)return
@@ -73,18 +74,21 @@ document.onclick=async e=>{
 $('start').onclick=async()=>{
  $('error').textContent='';$('start').disabled=true
  try{
- const config={model:$('model').value.trim(),provider:$('provider').value}
+ const config={}
  for(const f of fields)config[f]=Number($(f).value)
  const source=$('src').value
  const j=await api('start',{config,source,prompt:$('prompt').value.trim(),rules:JSON.parse($('rules').value),shots:source&&$('shots').value.trim()?JSON.parse($('shots').value):undefined})
  selected=j.id;await update()
  }catch(e){$('error').textContent=e.message}finally{$('start').disabled=false}
 }
-api('info').then(({config,imports,providers})=>{
- $('provider').add(new Option('选择本地模型提供方',''))
- for(const p of providers)$('provider').add(new Option(p.name+' · '+p.id,p.id))
+function showSelection({selection,warning}){
+ $('selection').textContent=warning||[selection.provider,selection.model,selection.reasoningEffort].filter(Boolean).join(' / ')
+}
+api('info').then(info=>{
+ const {config,imports}=info
+ showSelection(info)
  for(const name of imports)$('src').add(new Option('只读复验 · '+name,name))
- for(const f of [...fields,'provider','model'])$(f).value=config[f]
+ for(const f of fields)$(f).value=config[f]
  $('src').onchange();update();setInterval(update,2500)
 }).catch(e=>$('error').textContent=e.message)
 </script></html>

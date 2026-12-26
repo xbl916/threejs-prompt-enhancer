@@ -28,13 +28,21 @@ export function validatePlan(plan){
     if(m.time!=null)yes(Number.isFinite(m.time)&&m.time>=0,'无效取样时间')
   }
 }
+export function currentModel(ctx){
+  const {provider,model,reasoningEffort}=ctx.agentDefaultModel.currentSelection()
+  yes(filled(provider)&&filled(model),'请先在 DSH 设置默认模型')
+  const {DSH_THREE_PROVIDER:allowed,DSH_THREE_MODEL:locked}=process.env
+  yes((!allowed||allowed===provider)&&(!locked||locked===model),'DSH 默认模型与管理员的 DSH_THREE_PROVIDER 或 DSH_THREE_MODEL 限制冲突')
+  return {provider,model,...(reasoningEffort===undefined?{}:{reasoningEffort})}
+}
+export const preferences=({tokens,width,height,retries})=>({tokens,width,height,retries})
 export async function invoke(ctx,cfg,system,text,images,signal){
   const content=[{type:'text',text}]
   for(const file of images){
     const attachment=await ctx.attachments.saveImage({data:bytes(file),mediaType:'image/png',name:path.basename(file)})
     content.push({type:'image',attachment})
   }
-  const options={provider:cfg.provider,model:cfg.model,system,messages:[{role:'user',content}],maxTokens:cfg.tokens,signal}
+  const options={provider:cfg.provider,model:cfg.model,...(cfg.reasoningEffort===undefined?{}:{reasoningEffort:cfg.reasoningEffort}),system,messages:[{role:'user',content}],maxTokens:cfg.tokens,signal}
   let delta='',full='',finish
   for await(const chunk of ctx.llm.stream(options)){
     signal.throwIfAborted()
@@ -69,7 +77,7 @@ export class Studio{
   start({prompt,source='',config,rules={},shots}){
     yes(filled(prompt)&&prompt.length<=100000,'请填写需求')
     yes(!source||filled(source)&&id.test(source),'导入目录名无效')
-    yes(filled(config.provider)&&filled(config.model),'请选择本机提供方和模型')
+    config=preferences(config)
     for(const [k,min,max] of [['tokens',512,131072],['retries',0,12],['width',320,2560],['height',200,1600]])yes(Number.isInteger(config[k])&&config[k]>=min&&config[k]<=max,'配置无效 '+k)
     require(path.join(this.s,'scene-inspector.cjs')).validate(rules)
     if(shots!=null)yes(Array.isArray(shots)&&shots.length&&shots.every(x=>filled(x.id)&&id.test(x.id)),'拍摄计划无效')
@@ -104,10 +112,10 @@ export class Studio{
   async call(j,role,system,text,images,signal){
     signal.throwIfAborted()
     const n=randomUUID(),file=this.file(j.id,n+'.json')
-    const request={role,model:j.config.model,provider:j.config.provider,system,text,images:images.map(x=>({path:path.relative(this.file(j.id),x),sha:hash(x)}))}
+    const request={role,...j.selection,system,text,images:images.map(x=>({path:path.relative(this.file(j.id),x),sha:hash(x)}))}
     save(file,request)
     this.log(j,role+' · 独立请求，附图 '+images.length)
-    const response=await invoke(this.ctx,j.config,system,text,images,signal)
+    const response=await invoke(this.ctx,{...j.config,...j.selection},system,text,images,signal)
     save(file,{...request,response});return response
   }
   async command(script,params,signal){
@@ -174,8 +182,10 @@ export class Studio{
     run.seal=fingerprint(dir);run.ok=true;this.log(j,run.title+' · 锁定本批次')
   }
   async execute(j,signal){
-    const {DSH_THREE_PROVIDER:allowed,DSH_THREE_MODEL:model}=process.env
-    yes((!allowed||allowed===j.config.provider)&&(!model||model===j.config.model),'任务与管理员指定模型不符')
+    j.config=preferences(j.config)
+    delete j.selection
+    j.selection=currentModel(this.ctx)
+    this.log(j,'跟随 DSH 默认模型 · '+[j.selection.provider,j.selection.model,j.selection.reasoningEffort].filter(Boolean).join(' / '))
     const skill=read(path.join(this.skills,fs.existsSync(path.join(this.skills,'threejs-prompt-enhancer/SKILL.md'))?'threejs-prompt-enhancer/SKILL.md':'SKILL.md'))
     this.reviewer=read(path.join(this.s,'../SKILL.md'))
     const ask=(role,sys,text,imgs=[])=>this.call(j,role,sys,text,imgs,signal)

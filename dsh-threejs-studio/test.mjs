@@ -16,7 +16,13 @@ assert.throws(()=>validatePlan({...plan,modules:[{...plan.modules[0],dimensions:
 plan.modules.push({id:'plinth',goal:'底座',center:[0,-.6,0],span:4,dimensions:[{object:'basePart',axis:'x',min:2.9,max:3.1}]})
 let generated=0,images=0,pairs=0
 const config={provider:'fixture',model:'test',tokens:4096,width:400,height:260,retries:1}
-const ctx={attachments:{async saveImage({data,mediaType}){assert.equal(mediaType,'image/png');assert.equal(data[1],80);images++;return {id:'test'+images}}},llm:{async *stream(req){
+let choice={provider:'host',model:'initial',reasoningEffort:'high'}
+const agentDefaultModel={currentSelection(){return {...choice}}}
+const ctx={agentDefaultModel,attachments:{async saveImage({data,mediaType}){assert.equal(mediaType,'image/png');assert.equal(data[1],80);images++;return {id:'test'+images}}},llm:{async *stream(req){
+  assert.equal(req.model,'initial')
+  assert.equal(req.provider,'host')
+  assert.equal(req.reasoningEffort,'high')
+  choice={provider:'next',model:'replacement'}
   assert.equal(req.messages.length,1)
   const parts=req.messages[0].content
   let text
@@ -68,7 +74,9 @@ const {chromium}=createRequire(path.resolve(skills,'threejs-visual-reviewer/pack
 let r,stop
 process.env.DSH_THREE_ROOT=root
 process.env.DSH_THREE_SKILLS=skills
-apply({webServer:{register(route){r=route;return ()=>{r=null}}},effect(fn){stop=fn()},llm:{listProviders(){return [{id:'fixture',name:'Qwen4 本地测试'}]},async *stream(q){await new Promise(resolve=>q.signal.addEventListener('abort',resolve,{once:true}));q.signal.throwIfAborted()}}})
+const used=[]
+save(path.join(root,'settings.json'),config)
+apply({agentDefaultModel,webServer:{register(route){r=route;return ()=>{r=null}}},effect(fn){stop=fn()},llm:{listProviders(){return [{id:'fixture',name:'Qwen4 本地测试'}]},async *stream(q){used.push([q.provider,q.model,q.reasoningEffort]);await new Promise(resolve=>q.signal.addEventListener('abort',resolve,{once:true}));q.signal.throwIfAborted()}}})
 assert.equal(r.auth,'required')
 const server=http.createServer(r.handler)
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
@@ -89,14 +97,20 @@ for(const j of jobs){
 }
 await p.setViewportSize({width:390,height:844})
 assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
-await p.selectOption('#provider','fixture')
+assert.match(await p.textContent('#selection'),/next.*replacement/)
+assert.equal(await p.locator('#provider,#model').count(),0)
 await p.fill('#prompt','仅界面测试')
 await p.click('#start')
 await p.click('[data-op="pause"]',{timeout:6000})
 await p.waitForSelector('[data-op="resume"]',{timeout:7000})
+assert.deepEqual(used,[['next','replacement',undefined]])
+assert(!('model' in json(path.join(root,'settings.json'))))
+choice={provider:'other',model:'second',reasoningEffort:'low'}
 await p.click('[data-op="resume"]')
 await p.waitForSelector('[data-op="pause"]',{timeout:8000})
+assert.deepEqual(used[1],['other','second','low'])
 assert.deepEqual(errors,[])
+console.log('PASS DSH default selection, job snapshot, legacy settings, new provider and effort on resume')
 const finished=jobs.find(x=>x.ready)
 const html=s.file(finished.id,s.jobs.get(finished.id).output,'index.html')
 fs.appendFileSync(html,'<!-- test -->')
