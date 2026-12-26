@@ -36,7 +36,7 @@ export function currentModel(ctx){
   return {provider,model,...(reasoningEffort===undefined?{}:{reasoningEffort})}
 }
 export const preferences=({tokens,width,height,retries})=>({tokens,width,height,retries})
-export async function invoke(ctx,cfg,system,text,images,signal){
+export async function invoke(ctx,cfg,system,text,images,signal,live){
   const content=[{type:'text',text}]
   for(const file of images){
     const attachment=await ctx.attachments.saveImage({data:bytes(file),mediaType:'image/png',name:path.basename(file)})
@@ -46,6 +46,11 @@ export async function invoke(ctx,cfg,system,text,images,signal){
   let delta='',full='',finish
   for await(const chunk of ctx.llm.stream(options)){
     signal.throwIfAborted()
+    if(live&&['text-delta','reasoning-delta'].includes(chunk.type)&&chunk.text){
+      live.last=Date.now()
+      if(chunk.type==='text-delta')live.chars+=chunk.text.length
+      else live.reasoning=true
+    }
     if(chunk.type==='text-delta')delta+=chunk.text
     if(chunk.type==='block-end'&&chunk.block.type==='text')full+=chunk.block.text
     if(chunk.type==='finish')finish=chunk.reason
@@ -104,8 +109,12 @@ export class Studio{
     if(this.active?.j===j)this.active.ac.abort()
     else if(j.status==='等待中'){j.status='已暂停';this.log(j,'移出队列')}
   }
-  resume(j){
+  resume(j,tokens){
     yes(['需处理','已暂停'].includes(j.status),'当前状态不可继续')
+    if(tokens!==undefined){
+      yes(Number.isInteger(tokens)&&tokens>=512&&tokens<=131072,'单次输出上限须在 512 到 131072 之间')
+      j.config.tokens=tokens
+    }
     j.status='等待中';this.log(j,'重新排队，从有效阶段继续');this.pump()
   }
   async close(){this.closed=true;this.active?.ac.abort();await this.pending}
@@ -115,8 +124,15 @@ export class Studio{
     const request={role,...j.selection,system,text,images:images.map(x=>({path:path.relative(this.file(j.id),x),sha:hash(x)}))}
     save(file,request)
     this.log(j,role+' · 独立请求，附图 '+images.length)
-    const response=await invoke(this.ctx,{...j.config,...j.selection},system,text,images,signal)
-    save(file,{...request,response});return response
+    this.live={id:j.id,role,since:Date.now(),last:null,chars:0,reasoning:false}
+    try{
+      const response=await invoke(this.ctx,{...j.config,...j.selection},system,text,images,signal,this.live)
+      save(file,{...request,response});return response
+    }catch(e){
+      if(!signal.aborted&&/max[-_]tokens|未完整返回 length/i.test(short(e)))
+        j.truncated={role,at:now(),tokens:j.config.tokens}
+      throw e
+    }finally{this.live=null}
   }
   async command(script,params,signal){
     try{

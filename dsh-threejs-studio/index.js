@@ -10,7 +10,10 @@ export const inject=['webServer','llm','attachments','agentDefaultModel']
 export const route='/threejs-studio'
 const page=read(new URL('./panel.html',import.meta.url))
 const owner=process.env
-const summary=j=>({id:j.id,title:j.prompt.slice(0,80),status:j.status,source:j.source,model:j.status==='等待中'?'开工时跟随 DSH':[...(j.selection?[j.selection.provider,j.selection.model,j.selection.reasoningEffort]:[j.config.model])].filter(Boolean).join(' / '),
+const summary=(j,live)=>({id:j.id,title:(j.prompt.match(/(?:^|\s)#\s+([^\n]+)/)?.[1]||j.prompt.split('\n').find(l=>l.trim())||'未命名').trim().slice(0,65),
+  tokens:j.config.tokens,live:live?.id===j.id?{...live,elapsed:Date.now()-live.since,idle:live.last?Date.now()-live.last:null}:null,
+  truncated:j.truncated,current:j.candidate?.id,attempt:j.attempt||0,
+  status:j.status,source:j.source,model:j.status==='等待中'?'开工时跟随 DSH':[...(j.selection?[j.selection.provider,j.selection.model,j.selection.reasoningEffort]:[j.config.model])].filter(Boolean).join(' / '),
   modules:j.plan?.modules,locked:j.accepted.map(x=>x.id),events:j.events.slice(-45),
   runs:j.runs.map(r=>({id:r.id,title:r.title,ok:r.ok,counts:r.counts,findings:r.findings,views:r.views.map(({focus,...v})=>v),summary:r.summary})),
   ready:j.status==='已通过'&&!!j.output})
@@ -35,7 +38,7 @@ export function handler(ctx,s){
           for(const job of s.jobs.values())if(['等待中','运行中','已暂停','需处理'].includes(job.status))pending++
           return reply({pending})
         }
-        if(op==='jobs')return reply([...s.jobs.values()].reverse().map(summary))
+        if(op==='jobs')return reply([...s.jobs.values()].reverse().map(j=>summary(j,s.live)))
         if(op==='info'){
           let selection,warning
           try{selection=currentModel(ctx)}catch(e){warning=e.message}
@@ -68,7 +71,7 @@ export function handler(ctx,s){
       }
       const j=s.jobs.get(data.id);assert(j,'任务不存在')
       if(data.op==='pause')s.pause(j)
-      else if(data.op==='resume')s.resume(j)
+      else if(data.op==='resume')s.resume(j,data.tokens)
       else throw Error('未知操作')
       reply({ok:true})
     }catch(e){send('application/json',JSON.stringify({error:e.message}),400)}

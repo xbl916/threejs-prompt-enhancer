@@ -8,18 +8,42 @@ label{display:block;margin-top:11px}button,input,textarea,select,.button{font:in
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.row>*{min-width:0}summary{font-weight:600}.warn,#error{color:#ffc983;overflow-wrap:anywhere}.job{width:100%;margin:7px 0 0;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.selected{background:#213c40;border-color:#63c3b0}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:16px;margin-top:12px}
 figure{margin:0;min-width:0;overflow-wrap:anywhere}img{width:100%;height:190px;object-fit:contain;background:#0d131a;border-radius:7px;cursor:zoom-in}pre{white-space:pre-wrap;font:12px/1.8 ui-monospace,monospace;max-height:245px;overflow:auto;overflow-wrap:anywhere;color:#bbcadb}progress{width:100%;accent-color:#75d9bf}p{overflow-wrap:anywhere}#empty{background:linear-gradient(135deg,#203442,#17212e);padding:40px;border-radius:15px}#empty p{max-width:570px;margin:16px 0}#empty h2{font-size:23px}.chip{font-size:12px;background:#101821;padding:4px 10px;border-radius:20px}a{color:#90e3d1}details p{margin-top:10px}details[open] summary{margin-bottom:10px}
 @media(max-width:820px){main{display:flex;flex-direction:column;gap:4px;padding:14px}header{padding:14px}#empty{padding:22px}}
+[hidden]{display:none!important}
+body{background:#10141b;color:#edf2fa}
+header{padding:16px 3%;background:#141a23}main{max-width:1500px;grid-template-columns:224px minmax(0,1fr);padding:26px 3%;gap:28px}
+button,.button{padding:9px 14px;text-decoration:none;display:inline-block}
+header h1{display:flex;gap:12px;align-items:center}header svg{color:#6cdbc9}
+#net{font-size:12px;margin-left:auto}aside h2{font-size:13px;color:#97a7bc;margin:6px 0 16px}
+.job{display:block;text-align:left;width:100%;background:transparent;border:1px solid transparent;margin:4px 0;padding:12px;line-height:1.5}
+.job strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px}
+.job.selected{background:#1b2f33;border-color:#315355}
+.job small{font-size:12px}dialog{margin:auto;background:#171e28;color:#eef3fa;border:1px solid #35475b;border-radius:16px;padding:24px;width:min(620px,94vw);max-height:92vh}dialog::backdrop{background:#02060bbd}
+dialog button.primary{margin-top:18px}dialog textarea{resize:vertical}#error{color:#ffc398}#alert{color:#ffbb80;padding:0 3%}
+h2,h3,p{overflow-wrap:anywhere}.title{font-size:clamp(18px,2vw,24px);line-height:1.35;flex:1;min-width:120px}
+.chip{background:#243345;color:#c2d3e4;font-size:12px;padding:4px 10px;border-radius:18px}
+.active{color:#78e7d1;background:#183934}.issue{color:#ffca91;background:#3f3023}
+.track{display:flex;gap:7px;margin:24px 0 18px}.track div{flex:1;color:#8292a6;font-size:13px;min-width:0;padding:10px 0;border-top:4px solid #2a3746}
+.track .now{border-color:#65dbc0;color:#85f5d8;font-weight:700}.track .done{color:#b2c8ce;border-color:#326e67}
+.hero{padding:22px 24px;background:linear-gradient(110deg,#192832,#18202c);border-color:#2b4450}
+.hero h3{font-size:21px}.hero p{color:#b6c6d7;margin:6px 0 14px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:16px;border-top:1px solid #34424e;padding-top:14px}.stats strong{display:block;font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.note{background:#2b241f;border:1px solid #574332;line-height:1.8;color:#f8d8b4}.note p{font-size:13px;margin-top:6px}
+.time{display:inline-block;width:75px;color:#8799b0;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.module{border-top:1px solid #334153;padding:12px 0}.module summary{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}.module p{margin:10px}
+#empty{padding:30px 0}#empty p{margin:10px 0 22px}
+@media(max-width:820px){main{display:flex;gap:15px}#list{display:flex;overflow:auto}.job{flex:none;width:178px}.hero{padding:16px}aside h2{margin-bottom:4px}.track div{font-size:12px}header{gap:8px}#net{order:3;width:100%}header h1{font-size:16px}.track{margin:14px 0 8px}}
 </style>
-<header><h1><b>DSH</b>　 3D 制作台</h1><span id="net" class="muted">连接中…</span></header>
-<main><aside><article><h2>制作配置</h2>
+<header><h1><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 22 7.5V17L12 22 2 17V7.5Z M2 7.5 12 13 22 7.5 M12 13V22"/></svg>3D 制作台</h1><span id="net" class="muted">连接中…</span><button id="new" class="primary" style="width:auto;margin:0">＋ 新建任务</button></header>
+<div id="alert" role="alert"></div>
+<dialog id="form"><div class="row"><h2>新建任务</h2><button onclick="$('form').close()">关闭</button></div>
 <label>任务类型<select id="src"><option value="">新建作品 · 自动分块制作</option></select></label>
 <label>原始需求或复验目标<textarea rows="5" id="prompt" placeholder="写清主要对象、风格、观察距离和不可改动的要求"></textarea></label>
 <label>自动跟随 DSH 默认模型</label><p id="selection" style="overflow-wrap:anywhere">读取中…</p><small>开工和继续时读取。运行中的任务保持当前模型。</small>
-<div class="grid"><label>单次输出上限<input id="tokens" type="number"></label><label>自动返修次数<input id="retries" type="number"></label><label>截图宽度<input id="width" type="number"></label><label>截图高度<input id="height" type="number"></label></div>
+<details style="margin:16px 0"><summary>高级设置 · 输出上限、返修、截图和检查规则</summary><div class="grid"><label>单次输出上限<input id="tokens" type="number"></label><label>自动返修次数<input id="retries" type="number"></label><label>截图宽度<input id="width" type="number"></label><label>截图高度<input id="height" type="number"></label></div>
 <label>额外检查规则 JSON<textarea id="rules" rows="2">{}</textarea></label>
 <label id="extra" hidden>复验机位计划 JSON<textarea id="shots" rows="3" placeholder="留空时采集静态主画面"></textarea></label>
-<small>需求、代码和实际截图会发送到 DSH 默认模型，请确认支持图片并核对数据去向。仅复验可信作品。</small>
-<button id="start" class="primary">加入串行队列</button><div id="error" role="alert"></div></article>
-<article><h2>任务记录</h2><div id="list"></div></article></aside>
+</details><small>需求、代码和实际截图会发送到 DSH 默认模型，请确认支持图片并核对数据去向。仅复验可信作品。</small>
+<button id="start" class="primary">加入串行队列</button><div id="error" role="alert"></div></dialog>
+<dialog id="retry"><h2>调整当前任务</h2><p id="retryName"></p><label>单次输出上限（tokens）<input id="limit" type="number" min="512" max="131072"></label><p class="muted">仅对本任务生效。请同时核对模型服务端的输出限制。继续时将重新读取 DSH 默认模型。</p><p id="retryError" class="warn"></p><div class="row" style="margin-top:16px"><button onclick="$('retry').close()">取消</button><button id="again">保存并继续</button></div></dialog>
+<main><aside><h2>任务列表</h2><div id="list"></div></aside>
 <section><div id="empty"><h2>让每个核心模块先单独接受检查</h2><p>制作台会逐个完成独立预览、回装对照和最终打包。每次审查都会把真实截图送到独立的模型请求中。</p><small>已有项目放入工作目录的 imports 子目录后刷新本页。只读复验不会改写原件。</small></div><div id="body"></div></section></main>
 <script>
 const $=id=>document.getElementById(id)
@@ -32,44 +56,97 @@ async function api(op,data){
  if(!res.ok)throw Error(obj.error||res.status)
  return obj
 }
+let first=true, snapshot=[], lastLive, sampled
+$('new').onclick=()=>$('form').showModal()
+const time=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
+const duration=ms=>Math.floor(ms/60000)+' 分 '+String(Math.floor(ms/1000)%60).padStart(2,'0')+' 秒'
+function activeBuild(j,r){
+ const next=j.current||j.modules?.[j.locked.length]?.id
+ return !r||!r.title.endsWith(' · '+next)
+}
+function tick(){
+ if(!lastLive||!$('elapsed'))return
+ const diff=Date.now()-sampled
+ $('elapsed').textContent=duration(lastLive.elapsed+diff)
+ $('stream').textContent=lastLive.chars?lastLive.chars.toLocaleString()+' 字符':lastLive.reasoning?'正在推理':'等待首段输出'
+ $('recent').textContent=lastLive.idle==null?'尚未收到':Math.floor((lastLive.idle+diff)/1000)+' 秒前'
+}
+setInterval(tick,1000)
+const tone=j=>j.status==='需处理'?'issue':['运行中','已通过'].includes(j.status)?'active':''
+const chip=j=>'<span class="chip '+tone(j)+'">'+esc(j.status)+'</span>'
 async function update(){
  if(busy)return
  busy=true
  try{
  const [jobs,info]=await Promise.all([api('jobs'),api('info')])
+ snapshot=jobs
  showSelection(info)
  $('net').textContent='● 已连接　运行 '+jobs.filter(j=>j.status==='运行中').length+'　排队 '+jobs.filter(j=>j.status==='等待中').length
- const j=jobs.find(j=>j.id===selected)||jobs[0]
+ if(first){first=false;if(!jobs.length&&!$('form').open)$('form').showModal()}
+ const j=jobs.find(j=>j.id===selected)||jobs.find(j=>j.status==='运行中')||jobs[0]
  if(!j)return
  selected=j.id
- const key=JSON.stringify(jobs)+selected
- if(key===stamp)return
+ lastLive=j.live;sampled=Date.now()
+ const key=JSON.stringify(jobs.map(x=>({...x,live:x.live?.since})))+selected
+ if(key===stamp){tick();return}
  stamp=key
  $('empty').hidden=true
- $('list').innerHTML=jobs.map(x=>'<button class="job '+(selected===x.id?'selected':'')+'" data-job="'+x.id+'">'+esc(x.status)+' · '+esc(x.title)+'</button>').join('')
+ $('list').innerHTML=jobs.map(x=>'<button class="job '+(selected===x.id?'selected':'')+'" data-job="'+x.id+'"><strong>'+esc(x.title)+'</strong>'+chip(x)+' <small>'+esc(x.source?'复验':x.modules?.length?x.locked.length+'/'+x.modules.length+' 模块':x.status==='等待中'?'排队':'规划')+'</small></button>').join('')
  const total=j.modules?.length||0
- const btn=['等待中','运行中'].includes(j.status)?'<button data-op="pause">暂停</button>':['已暂停','需处理'].includes(j.status)?'<button data-op="resume">继续复核</button>':''
+ const btn=['等待中','运行中'].includes(j.status)?'<button data-op="pause">暂停</button>':['已暂停','需处理'].includes(j.status)?'<button data-op="adjust">调整上限</button><button data-op="resume">继续任务</button>':''
  const runs=j.runs.slice().reverse().map(r=>{
  const count=r.counts||{}
- return '<details '+(r.id===j.runs.at(-1).id?'open':'')+'><summary>'+esc(r.title)+'　'+r.id+'　<span class="'+(r.ok?'ok':'warn')+'">'+(r.ok?'通过':'未通过或待验')+'</span></summary>'+
+ return '<details data-key="'+r.id+'" '+(r.id===j.runs.at(-1).id?'open':'')+'><summary>'+esc(r.title)+'　'+r.id+'　<span class="'+(r.ok?'ok':'warn')+'">'+(r.ok?'通过':'未通过或待验')+'</span></summary>'+
  '<small>几何通过 '+(count.PASS||0)+'　失败 '+(count.FAIL||0)+'　警告 '+(count.WARN||0)+'　未知 '+(count.UNKNOWN||0)+'</small>'+
  '<div class="gallery">'+r.views.map(v=>{
  const u='?op=image&id='+j.id+'&run='+r.id+'&file='+encodeURIComponent(v.file)
  return '<figure><a href="'+u+'" target="_blank" rel="noopener"><img loading="lazy" alt="'+esc(v.id)+'" src="'+u+'"></a><figcaption>'+esc(v.id)+' · '+esc(({pass:'通过',fail:'失败',unseen:'未确认'})[v.result]||'待审')+'<p class="muted">'+esc(v.observation)+'</p><p class="warn">'+esc(v.repair)+'</p></figcaption></figure>'
  }).join('')+'</div><p>'+esc(r.summary?.observation)+'</p>'+(r.findings?.length?'<details><summary>检查明细</summary><pre>'+esc(r.findings.map(x=>JSON.stringify(x)).join('\n'))+'</pre></details>':'')+'</details>'
  }).join('')
- $('body').innerHTML='<article><div class="row"><h2>'+esc(j.title)+'</h2><span class="chip">'+esc(j.status)+'</span>'+btn+(j.ready?'<a class="button" href="?op=download&id='+j.id+'">下载已验收 HTML</a>':'')+'</div><p class="muted">'+esc(j.model)+' · '+(j.source?'只读复验':('已回装 '+j.locked.length+' / '+total))+'</p>'+
- (total?'<progress value="'+(j.locked.length+Number(j.ready))+'" max="'+(total+1)+'"></progress>'+j.modules.map(m=>'<p><b>'+(j.locked.includes(m.id)?'✓':'○')+' '+esc(m.id)+'</b>　'+esc(m.goal)+'</p>').join(''):'')+
- '<p class="warn">'+esc(j.events.at(-1)?.msg)+'</p></article><details><summary>执行日志</summary><pre>'+esc(j.events.slice().reverse().map(e=>e.at.slice(11,19)+' UTC  '+e.msg).join('\n'))+'</pre></details>'+runs
+ const last=j.events.at(-1)?.msg||''
+ const run=j.runs.at(-1),role=j.live?.role||''
+ const review=!!j.source,finished=j.status==='已通过',queued=j.status==='等待中'
+ const stage=review?0:!total?0:total===j.locked.length?4:activeBuild(j,run)?1:/^(制作 |专项任务书)/.test(role)?1:run?.title.startsWith('最终')?4:run?.title.startsWith('回装')?3:run?.title.startsWith('独立')?2:1
+ const steps=review?['只读复验','报告']:['拆分规划','独立制作','独立验收','回装对照','最终验收']
+ const index=finished?steps.length:queued?-1:stage
+ const names=steps.map((s,i)=>'<div class="'+(i===index?'now':i<index?'done':'')+'">'+(i<index?'✓ ':i+1+' ')+s+'</div>').join('')
+ const interrupted=j.truncated||j.events.slice().reverse().find(x=>/max[-_]tokens|未完整返回 length/i.test(x.msg))
+ const limited=!finished&&interrupted&&(!total||j.status==='需处理'||j.status==='已暂停'||j.live?.role===interrupted.role)
+ const status=finished?'所有检查已通过':queued?'已加入队列':j.status==='已暂停'?'任务已暂停':j.status==='需处理'?'需要处理':role==='拆分规划'?'正在规划场景模块':role||run?.title||'正在准备任务'
+ const hint=finished?'可下载已验收的单文件 HTML。':queued?'前面的任务结束后自动开始。':j.status==='已暂停'?'已通过的模块会保留。继续时重新执行尚未完成的步骤。':j.status==='需处理'?(/max[-_]tokens|未完整返回 length/i.test(last)?'本次请求达到输出上限，模型没有返回完整结果。':last):role==='拆分规划'?'正在读取需求并划分制作任务。规划完成后，这里将显示每个模块的制作和验收进度。':role?'正在请求模型，返回结果后自动检查。':last
+ const stats=j.live?'<div class="stats"><div><small>本次请求用时</small><strong id="elapsed"></strong></div><div><small>正文输出</small><strong id="stream"></strong></div><div><small>最近收到内容</small><strong id="recent"></strong></div><div><small>单次输出上限</small><strong>'+Number(j.tokens).toLocaleString()+'</strong></div></div>':''
+ const note=limited?'<article class="note"><strong>'+time(interrupted.at)+'　输出达到上限（max-tokens）</strong><p>该次请求未完整返回。'+(j.status==='运行中'?'当前已重新请求。若再次中断，请点击「调整上限」后继续。':'可调整当前任务的输出上限再继续，并检查模型服务端限制。')+'</p></article>':''
+ const activeModule=j.current||j.modules?.[j.locked.length]?.id
+ const mod=total?'<article><div class="row"><h3>模块进度</h3><b>已回装 '+j.locked.length+' / '+total+'</b></div>'+j.modules.map(m=>'<details class="module" data-key="m'+esc(m.id)+'"><summary><b>'+(j.locked.includes(m.id)?'✓ 已回装':m.id===activeModule?esc(j.status):'待制作')+'</b> '+esc(m.id)+'　'+esc(m.goal.slice(0,36))+'</summary><p>'+esc(m.goal)+'</p></details>').join('')+'</article>':''
+ const log='<details data-key="log"><summary>执行日志 · 本地时间</summary>'+j.events.slice().reverse().map(e=>'<p><span class="time">'+time(e.at)+'</span>'+esc(e.msg)+'</p>').join('')+'</details>'
+ const state=new Map([...document.querySelectorAll('#body details[data-key]')].map(d=>[d.dataset.key,d.open]))
+ const target=$('body')
+ const same=target.dataset.job===j.id
+ target.dataset.job=j.id
+ target.innerHTML='<div class="row"><h2 class="title">'+esc(j.title)+'</h2>'+chip(j)+btn+(j.ready?'<a class="button" href="?op=download&id='+j.id+'">下载 HTML</a>':'')+'</div><p class="muted" style="margin-top:8px">'+esc(j.model)+(j.attempt?' · 返修 '+j.attempt:'')+'</p><div class="track">'+names+'</div><article class="hero"><h3>'+esc(status)+'</h3><p>'+esc(hint)+'</p>'+stats+'</article>'+note+mod+runs+log
+ if(same)for(const d of target.querySelectorAll('details[data-key]'))if(state.has(d.dataset.key))d.open=state.get(d.dataset.key)
+ tick()
  }catch(e){$('net').textContent='连接失败 · '+e.message}finally{busy=false}
 }
 $('src').onchange=()=>{$('extra').hidden=!$('src').value}
 document.onclick=async e=>{
  try{
- const {op,job}=e.target.dataset
+ const {op,job}=e.target.closest('button')?.dataset||{}
+ if(op||job)$('alert').textContent=''
+ if(op==='adjust'){
+   const j=snapshot.find(x=>x.id===selected)
+   $('limit').value=j.tokens;$('retryName').textContent=j.title;$('retryError').textContent=''
+   $('retry').dataset.job=j.id;$('retry').showModal();return
+ }
  if(job){selected=job;await update()}
  if(op){await api(op,{id:selected});await update()}
- }catch(e){$('error').textContent=e.message}
+ }catch(e){$('alert').textContent=e.message}
+}
+$('again').onclick=async()=>{
+ try{
+   await api('resume',{id:$('retry').dataset.job,tokens:Number($('limit').value)})
+   $('retry').close();await update()
+ }catch(e){$('retryError').textContent=e.message}
 }
 $('start').onclick=async()=>{
  $('error').textContent='';$('start').disabled=true
@@ -78,7 +155,7 @@ $('start').onclick=async()=>{
  for(const f of fields)config[f]=Number($(f).value)
  const source=$('src').value
  const j=await api('start',{config,source,prompt:$('prompt').value.trim(),rules:JSON.parse($('rules').value),shots:source&&$('shots').value.trim()?JSON.parse($('shots').value):undefined})
- selected=j.id;await update()
+ $('form').close();selected=j.id;await update()
  }catch(e){$('error').textContent=e.message}finally{$('start').disabled=false}
 }
 function showSelection({selection,warning}){
@@ -90,5 +167,5 @@ api('info').then(info=>{
  for(const name of imports)$('src').add(new Option('只读复验 · '+name,name))
  for(const f of fields)$(f).value=config[f]
  $('src').onchange();update();setInterval(update,2500)
-}).catch(e=>$('error').textContent=e.message)
+}).catch(e=>$('alert').textContent=e.message)
 </script></html>
