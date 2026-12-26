@@ -78,7 +78,11 @@ const used=[]
 save(path.join(root,'settings.json'),config)
 apply({agentDefaultModel,webServer:{register(route){r=route;return ()=>{r=null}}},effect(fn){stop=fn()},llm:{listProviders(){return [{id:'fixture',name:'Qwen4 本地测试'}]},async *stream(q){used.push([q.provider,q.model,q.reasoningEffort]);await new Promise(resolve=>q.signal.addEventListener('abort',resolve,{once:true}));q.signal.throwIfAborted()}}})
 assert.equal(r.auth,'required')
-const server=http.createServer(r.handler)
+const server=http.createServer((req,res)=>{
+  if(req.url!=='/test-shell')return r.handler(req,res)
+  res.setHeader('Content-Type','text/html')
+  res.end('<iframe src="/threejs-studio"></iframe>')
+})
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
 let url='http://127.0.0.1:'+server.address().port+r.path
 const saved=path.join(skills,'threejs-visual-reviewer/.chromium-path')
@@ -86,7 +90,30 @@ const b=await chromium.launch({executablePath:process.env.REVIEW_CHROMIUM||(fs.e
 try{
 const p=await b.newPage({viewport:{width:1150,height:770}})
 const errors=[];p.on('pageerror',e=>errors.push(e.message))
-await p.goto(url)
+const count=async()=>await (await fetch(url+'?op=count')).json()
+assert.deepEqual(await count(),{pending:1})
+await p.goto(new URL('/test-shell',url).href)
+await p.frameLocator('iframe').locator('#start').waitFor({timeout:8000})
+assert.match((await p.goto(url)).headers()['content-security-policy'],/frame-ancestors 'self'/)
+await p.evaluate(()=>{
+  const entries={}
+  window.__ModuleLoader__={load({id,factory}){
+    const mod=factory(()=>({createElement:(tag,props)=>({tag,props})}))
+    mod.apply({slots:{inject:(_,fn)=>fn(),register:(meta,view)=>{
+      entries[meta.name]=[meta.key||meta.id,meta.label?.()||null]
+      if(meta.name==='main')entries.main.push(view().props.src)
+    }}})
+    entries.pkg=id
+  }}
+  window.testEntries=entries
+})
+await p.evaluate(read(new URL('./client.js',import.meta.url)))
+const registrations=await p.evaluate(()=>window.testEntries)
+assert.equal(registrations.pkg,'dsh-threejs-studio')
+assert.deepEqual(registrations.main,['threejs-studio',null,'/threejs-studio'])
+assert.deepEqual(registrations['sidebar.panellist'],['threejs-studio','3D 制作台'])
+assert.equal(registrations['sidebar.panellist.trailing'][0],registrations.main[0])
+console.log('PASS navigation slots, same-origin frame, count excludes completed tasks')
 await p.waitForSelector('.job',{timeout:5000})
 await p.waitForSelector('#body img')
 await p.screenshot({path:path.join(root,'panel.png')})
@@ -108,6 +135,7 @@ assert(!('model' in json(path.join(root,'settings.json'))))
 choice={provider:'other',model:'second',reasoningEffort:'low'}
 await p.click('[data-op="resume"]')
 await p.waitForSelector('[data-op="pause"]',{timeout:8000})
+assert.deepEqual(await count(),{pending:2})
 assert.deepEqual(used[1],['other','second','low'])
 assert.deepEqual(errors,[])
 console.log('PASS DSH default selection, job snapshot, legacy settings, new provider and effort on resume')

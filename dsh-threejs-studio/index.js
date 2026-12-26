@@ -21,7 +21,7 @@ export function handler(ctx,s){
   return async(req,res)=>{
     const send=(type,data,status=200)=>{
       res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
-        'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
+        'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"})
       res.end(data)
     }
     const reply=o=>send('application/json',JSON.stringify(o))
@@ -30,6 +30,11 @@ export function handler(ctx,s){
       if(req.method==='GET'){
         if(!q.has('op'))return send('text/html; charset=utf-8',page)
         const op=q.get('op')
+        if(op==='count'){
+          let pending=0
+          for(const job of s.jobs.values())if(['等待中','运行中','已暂停','需处理'].includes(job.status))pending++
+          return reply({pending})
+        }
         if(op==='jobs')return reply([...s.jobs.values()].reverse().map(summary))
         if(op==='info'){
           let selection,warning

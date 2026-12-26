@@ -1,13 +1,17 @@
-# DSH 三维制作台 0.1.1 · 预览版
+# DSH 3D 制作台 0.1.2 · 预览版
 
-用于同一套 DSH、默认视觉模型和[两个中文 Skill](../README.md)的独立网页。登录 DSH Web 后，在同一域名和端口打开 `/threejs-studio`。任务从页面启动，普通聊天及其他工具的写文件行为不受干预。
+登录 DSH Web，点击左侧 **3D 制作台**。制作台在当前窗口的主面板打开，可直接切回聊天。兼容[两个中文 Skill](../README.md)，跟随 DSH 默认模型。仅管理从制作台发起的任务。
+
+- 数字为当前工作目录内等待中、运行中、已暂停和需处理的任务总数。已通过的任务不计入，零条隐藏，超过 99 显示 99+，悬停查看实际数量。
+- 页面可见时约每 3 秒更新一次。请求只返回数量。关闭面板不会停止后台任务，切换面板前请先将草稿加入队列或另存。
+- 找不到按钮时检查侧栏「更多」中的固定选项。原有同源路径 `/threejs-studio` 仍可独立访问，无需新增端口。
 
 ## 直接交给 DSH 安装或升级
 
 ```text
 请在当前 Web profile 的 DSH 宿主环境安装 https://github.com/xbl916/threejs-prompt-enhancer 的 dsh-threejs-studio。
-读取仓库根说明和 dsh-threejs-studio/README.md。核对当前版本、现有两个技能的位置与 DSH 默认模型。保留现有配置、旧插件和作品的备份。按文档升级两套技能，在插件子目录运行 npm install、npm test 和 npm pack。使用当前 profile 的 plugin_manager 检查并安装生成的本地 tgz 绝对路径，仅启用这个插件。直接跟随 DSH 默认提供方、模型和推理强度。不要填写固定模型名，不要新增提供方，不要修改 DSH 默认模型或设置模型锁。若已有管理员限制冲突请报告。若需要重新加载，先保存工作并说明影响。
-检查插件激活、登录后页面、模型选择和真实图片输入，用下文小样完成一次真实推理。反馈实际入口、版本、各阶段结果及尚未验证的项目。测试失败时保留错误及日志，不要把模拟测试当作真机通过。
+读取仓库根说明和 dsh-threejs-studio/README.md。核对当前版本、现有两个技能的位置与 DSH 默认模型。保留现有配置、旧插件和作品的备份。按文档升级两套技能，在插件子目录运行 npm install、npm test 和 npm pack。使用当前 profile 的 plugin_manager 检查并安装生成的本地 tgz 绝对路径，确保该插件已启用，保留其他插件和现有任务，不改 DSH 源码。直接跟随 DSH 默认提供方、模型和推理强度。不要填写固定模型名，不要新增提供方，不要修改 DSH 默认模型或设置模型锁。若已有管理员限制冲突请报告。若需要重新加载，先保存工作并说明影响。
+重载 Web profile 并刷新前端，核对左侧「3D 制作台」、未完成计数、站内打开、模型选择和真实图片输入，用下文小样完成一次真实推理。反馈实际入口、版本、各阶段结果及尚未验证的项目。测试失败时保留错误及日志，不要把模拟测试当作真机通过。
 ```
 
 ## 手动操作
@@ -31,8 +35,34 @@ printf '%s/%s\n' "$PWD" "$archive"
 ```
 
 2. 将最后打印的 **tgz 绝对路径** 交给当前 Web profile 的插件管理器检查、安装并启用。升级也使用新的本地包，保留上一版 tgz。确保加载了包内 cordis.patch.yml 中的 threejs-studio 行。按宿主提示重新加载或重启。不要把整个仓库当作 npm 包。
-3. 登录 Web 后打开上述路径。404 时检查激活记录、Web profile、反代是否转发该路径并保留 Host。核对面板显示的提供方、模型和推理强度是否与 DSH 默认设置一致。确认该模型支持多图输入。
+3. 登录 Web 后刷新页面，点击左侧「3D 制作台」。404 时检查激活记录、Web profile、反代是否转发该路径并保留 Host。核对面板显示的提供方、模型和推理强度是否与 DSH 默认设置一致。确认该模型支持多图输入。
 4. 回滚时暂停队列，从同一 profile 禁用或移除插件并重载，需要时重装备份包。任务目录另行备份，卸载插件不会主动删除任务。
+
+### 从 0.1.0 或 0.1.1 升级
+
+暂停运行中的任务，备份当前 profile 配置、旧 tgz 和任务目录。只升级制作台时，在干净的仓库根目录执行以下命令，已有两个技能无需重装。自定义技能路径请保留原值。
+
+```bash
+set -eu
+git pull --ff-only
+cd dsh-threejs-studio
+npm install --no-audit --no-fund
+DSH_THREE_SKILLS="${DSH_THREE_SKILLS:-${DSH_HOME:-$HOME/.dsh}/skills}" npm test
+archive=$(npm pack --silent --ignore-scripts)
+printf '%s/%s\n' "$PWD" "$archive"
+```
+
+按上面第 2 步安装新 tgz 并确认启用。不要删除任务目录。新版本的 Web 客户端在包内，单独更新 Skill 或复制 index.js 都无法增加侧栏入口。
+
+若 pnpm 报 `ERR_PNPM_IGNORED_BUILDS` 并指向 esbuild，可在同一终端使用以下备用安装命令。默认 Web profile 名为 web。命令跳过安装脚本，需要平台对应的 esbuild 可选依赖可用。
+
+```bash
+dsh plugin --profile web add "$PWD/$archive" --ignore-scripts
+```
+
+CLI 的 add 只负责安装依赖。仍需在插件管理器中启用 dsh-threejs-studio，确保当前 profile 的 dsh.profile.bundles 包含它，然后重新加载 Web 服务并强制刷新浏览器。可用 `dsh web --dump-config | grep threejs-studio` 检查注册。若 esbuild 缺少平台二进制文件，先核对可选依赖及系统架构，再运行测试。
+
+**排查**　直接路径正常但面板为空时，检查反向代理是否拦截同源嵌入，或覆盖了 CSP、设置了 X-Frame-Options DENY。保持 DSH 和插件同源。不要关闭认证或开放跨域嵌入。
 
 ### 模型跟随策略
 
@@ -92,4 +122,6 @@ printf '%s/%s\n' "$PWD" "$archive"
 |train-final.html|14 项失败，含 NaN 位移和开孔问题|
 |ocean-lighting-b.html|2 项失败，涉及几何索引和深度预处理|
 
-本次未接入真实 DSH 进程和本地 Qwen4。安装激活、视觉判断和最终画面质量需用实际宿主验证。
+0.1.2 在隔离的 DSH 0.3.0-rc.3 Web 实例安装 tgz 并激活，使用 Chromium 验证了左侧按钮、同源主面板、计数从 1 更新为 2、切换面板及返回。测试使用本地任务样本和缺失输入的只读复验，未调用外部模型。未连接个人部署的 Qwen4，实际视觉判断与生成质量仍需本地验证。
+
+前端参考 [自媒体工作台 2.7.2](https://www.npmjs.com/package/dsh-media-desk/v/2.7.2) 的双端包形式，按 [rc.3 侧栏接口](https://github.com/deepseek-ai/deepseek-harness/blob/6ad8a335721917716107748dce832d918432e839/packages/client/ui-sidebar/src/client/contract/slots.ts) 注册 sidebar.panellist、sidebar.panellist.trailing 和 main。无需修改 DSH 本体。
