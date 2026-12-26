@@ -1,3 +1,4 @@
+import {newTrace,record} from './trace.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createRequire} from 'node:module'
@@ -36,7 +37,7 @@ export function currentModel(ctx){
   return {provider,model,...(reasoningEffort===undefined?{}:{reasoningEffort})}
 }
 export const preferences=({tokens,width,height,retries})=>({tokens,width,height,retries})
-export async function invoke(ctx,cfg,system,text,images,signal,live){
+export async function invoke(ctx,cfg,system,text,images,signal,live,trace){
   const content=[{type:'text',text}]
   for(const file of images){
     const attachment=await ctx.attachments.saveImage({data:bytes(file),mediaType:'image/png',name:path.basename(file)})
@@ -46,6 +47,7 @@ export async function invoke(ctx,cfg,system,text,images,signal,live){
   let delta='',full='',finish
   for await(const chunk of ctx.llm.stream(options)){
     signal.throwIfAborted()
+    if(trace)record(trace,chunk)
     if(live&&['text-delta','reasoning-delta'].includes(chunk.type)&&chunk.text){
       live.last=Date.now()
       if(chunk.type==='text-delta')live.chars+=chunk.text.length
@@ -123,16 +125,29 @@ export class Studio{
     const n=randomUUID(),file=this.file(j.id,n+'.json')
     const request={role,...j.selection,system,text,images:images.map(x=>({path:path.relative(this.file(j.id),x),sha:hash(x)}))}
     save(file,request)
+    const t=newTrace(n,role,j.config.tokens,j.selection.model,system.length+text.length)
+    const meta={id:n,role,started:t.started}
+    j.requests??=[]
+    j.requests.push(meta)
+    this.trace=t
     this.log(j,role+' · 独立请求，附图 '+images.length)
     this.live={id:j.id,role,since:Date.now(),last:null,chars:0,reasoning:false}
     try{
-      const response=await invoke(this.ctx,{...j.config,...j.selection},system,text,images,signal,this.live)
+      const response=await invoke(this.ctx,{...j.config,...j.selection},system,text,images,signal,this.live,t)
       save(file,{...request,response});return response
     }catch(e){
       if(!signal.aborted&&/max[-_]tokens|未完整返回 length/i.test(short(e)))
         j.truncated={role,at:now(),tokens:j.config.tokens}
       throw e
-    }finally{this.live=null}
+    }finally{
+      this.live=null
+      this.trace=null
+      t.finish??=signal.aborted?'paused':'interrupted'
+      t.ended=Date.now()
+      meta.finish=t.finish
+      save(this.file(j.id,n+'.stream.json'),t)
+      save(this.file(j.id,'state.json'),j)
+    }
   }
   async command(script,params,signal){
     try{

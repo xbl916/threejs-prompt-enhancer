@@ -30,6 +30,14 @@ h2,h3,p{overflow-wrap:anywhere}.title{font-size:clamp(18px,2vw,24px);line-height
 .module{border-top:1px solid #334153;padding:12px 0}.module summary{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}.module p{margin:10px}
 #empty{padding:30px 0}#empty p{margin:10px 0 22px}
 @media(max-width:820px){main{display:flex;gap:15px}#list{display:flex;overflow:auto}.job{flex:none;width:178px}.hero{padding:16px}aside h2{margin-bottom:4px}.track div{font-size:12px}header{gap:8px}#net{order:3;width:100%}header h1{font-size:16px}.track{margin:14px 0 8px}}
+#watch{padding:18px;min-width:0}#history{width:auto;max-width:100%;margin:0}
+#watch pre{height:clamp(180px,31vh,430px);margin:6px 0 0;padding:12px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0f161f;border:1px solid #2d3a4b;border-radius:9px;line-height:1.65;font-size:13px;color:#dfeaf6;overscroll-behavior:contain}
+#reasoning:empty:before{content:"尚未收到推理文本，部分提供方不返回此字段";color:#8c9bad}
+#text:empty:before{content:"尚未收到正文";color:#8c9bad}
+#watch .controls{margin:8px 0 12px}#watch label{margin:0}#watch input{width:auto;margin:0;accent-color:#65dbc0}
+#watch button{font-size:12px;padding:4px 10px}
+#usage{font-size:13px;overflow-wrap:anywhere;color:#9ed7cc}#why{margin:12px 0 6px}#streamError{color:#ffb08f}
+.streams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px}.streams>div{min-width:0}
 </style>
 <header><h1><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 22 7.5V17L12 22 2 17V7.5Z M2 7.5 12 13 22 7.5 M12 13V22"/></svg>3D 制作台</h1><span id="net" class="muted">连接中…</span><button id="new" class="primary" style="width:auto;margin:0">＋ 新建任务</button></header>
 <div id="alert" role="alert"></div>
@@ -40,11 +48,25 @@ h2,h3,p{overflow-wrap:anywhere}.title{font-size:clamp(18px,2vw,24px);line-height
 <details style="margin:16px 0"><summary>高级设置 · 输出上限、返修、截图和检查规则</summary><div class="grid"><label>单次输出上限<input id="tokens" type="number"></label><label>自动返修次数<input id="retries" type="number"></label><label>截图宽度<input id="width" type="number"></label><label>截图高度<input id="height" type="number"></label></div>
 <label>额外检查规则 JSON<textarea id="rules" rows="2">{}</textarea></label>
 <label id="extra" hidden>复验机位计划 JSON<textarea id="shots" rows="3" placeholder="留空时采集静态主画面"></textarea></label>
-</details><small>需求、代码和实际截图会发送到 DSH 默认模型，请确认支持图片并核对数据去向。仅复验可信作品。</small>
+</details><small>需求、代码和实际截图会发送到 DSH 默认模型，请确认支持图片并核对数据去向。仅复验可信作品。模型回传文本将保存在本机，同一制作台的登录用户可回看。</small>
 <button id="start" class="primary">加入串行队列</button><div id="error" role="alert"></div></dialog>
 <dialog id="retry"><h2>调整当前任务</h2><p id="retryName"></p><label>单次输出上限（tokens）<input id="limit" type="number" min="512" max="131072"></label><p class="muted">仅对本任务生效。请同时核对模型服务端的输出限制。继续时将重新读取 DSH 默认模型。</p><p id="retryError" class="warn"></p><div class="row" style="margin-top:16px"><button onclick="$('retry').close()">取消</button><button id="again">保存并继续</button></div></dialog>
 <main><aside><h2>任务列表</h2><div id="list"></div></aside>
-<section><div id="empty"><h2>让每个核心模块先单独接受检查</h2><p>制作台会逐个完成独立预览、回装对照和最终打包。每次审查都会把真实截图送到独立的模型请求中。</p><small>已有项目放入工作目录的 imports 子目录后刷新本页。只读复验不会改写原件。</small></div><div id="body"></div></section></main>
+<section><div id="empty"><h2>让每个核心模块先单独接受检查</h2><p>制作台会逐个完成独立预览、回装对照和最终打包。每次审查都会把真实截图送到独立的模型请求中。</p><small>已有项目放入工作目录的 imports 子目录后刷新本页。只读复验不会改写原件。</small></div><article id="watch" hidden>
+ <div class="row"><h3>模型回传</h3><select id="history" aria-label="查看模型请求"></select></div>
+ <p id="why" role="status"></p>
+ <div id="usage"></div>
+ <div class="row controls">
+  <small id="origin"></small>
+  <label><input type="checkbox" id="tail" checked> 自动跟随</label>
+ </div>
+ <div class="streams">
+  <div><div class="row"><strong id="thinkCount">推理</strong><button data-copy="reasoning">复制</button></div><pre id="reasoning" tabindex="0"></pre></div>
+  <div><div class="row"><strong id="answerCount">正文</strong><button data-copy="text">复制</button></div><pre id="text" tabindex="0"></pre></div>
+ </div>
+ <small id="streamError" role="alert"></small>
+</article>
+<div id="body"></div></section></main>
 <script>
 const $=id=>document.getElementById(id)
 const fields=['tokens','retries','width','height']
@@ -60,6 +82,85 @@ let first=true, snapshot=[], lastLive, sampled
 $('new').onclick=()=>$('form').showModal()
 const time=t=>new Date(t).toLocaleTimeString('zh-CN',{hour12:false})
 const duration=ms=>Math.floor(ms/60000)+' 分 '+String(Math.floor(ms/1000)%60).padStart(2,'0')+' 秒'
+const panel=$('watch')
+let observed='',chosen='',cursor='',revision=0,finishedTrace=false,version=0,loading=false
+const partNames=['reasoning','text']
+const number=n=>Number.isFinite(n)?n.toLocaleString():'未报告'
+function clearTrace(){
+ version++
+ cursor='';revision=0;finishedTrace=false
+ for(const k of [...partNames,'why','origin','streamError','usage'])$(k).textContent=''
+ $('thinkCount').textContent='推理';$('answerCount').textContent='正文'
+ $('tail').checked=true
+}
+function selectTrace(j){
+ const history=j.requests||[]
+ const changed=observed!==j.id
+ if(changed){observed=j.id;chosen=''}
+ panel.hidden=!history.length
+ if(!history.length){clearTrace();return}
+ const prev=$('history').value
+ const rev=history.slice().reverse()
+ $('history').replaceChildren(new Option('跟随最新请求',''),...rev.map(x=>new Option(time(x.started)+' · '+x.role+(x.finish?' · '+x.finish:''),x.id)))
+ $('history').value=changed?'':prev
+ const id=$('history').value||history.at(-1).id
+ if(id!==chosen||changed){chosen=id;clearTrace()}
+ fetchTrace()
+}
+$('history').onchange=()=>selectTrace(snapshot.find(j=>j.id===observed))
+$('tail').onchange=()=>{if($('tail').checked)for(const k of partNames)$(k).scrollTop=$(k).scrollHeight}
+for(const k of partNames)$(k).onscroll=()=>{
+ const box=$(k)
+ if(box.scrollTop+box.clientHeight<box.scrollHeight-12)$('tail').checked=false
+}
+for(const btn of panel.querySelectorAll('[data-copy]'))btn.onclick=async()=>{
+ const el=$(btn.dataset.copy)
+ try{
+   if(!navigator.clipboard)throw Error()
+   await navigator.clipboard.writeText(el.textContent)
+   btn.textContent='已复制'
+ }catch{
+   const range=document.createRange()
+   range.selectNodeContents(el);getSelection().removeAllRanges();getSelection().addRange(range)
+   btn.textContent='已选中，请手动复制'
+ }
+ setTimeout(()=>btn.textContent='复制',1800)
+}
+async function fetchTrace(){
+ if(!chosen||finishedTrace||loading||panel.hidden||document.hidden||observed!==selected)return
+ const v=version
+ loading=true
+ try{
+   const q=new URLSearchParams({id:observed,request:chosen,cursor,rev:revision,
+     reasoning:$('reasoning').textContent.length,text:$('text').textContent.length})
+   const t=await api('trace&'+q)
+   if(v!==version||observed!==selected||t.id!==chosen)return
+   cursor=t.id;revision=t.revision;finishedTrace=!!t.ended
+   $('streamError').textContent=''
+   for(const k of partNames){
+     const el=$(k)
+     if(t.reset)el.textContent=t[k]
+     else if(t[k])el.append(t[k])
+     if($('tail').checked)el.scrollTop=el.scrollHeight
+   }
+   const a=$('reasoning').textContent.length,b=$('text').textContent.length
+   $('thinkCount').textContent='推理 · '+number(a)+' 字符'
+   $('answerCount').textContent='正文 · '+number(b)+' 字符'
+   const limited=['max-tokens','length'].includes(t.finish)
+   const status=limited?'已截断':t.finish==='stop'?'已完成':t.finish==='paused'?'已暂停':t.finish?'已中断':b?'正在输出正文':a?'正在推理':'等待模型回传'
+   const detail=limited?(!b&&a?'本次只收到推理文本，尚未收到正文。':b?'已收到部分正文，请查看末尾是否停在 JSON 或代码中间。':'本次没有可用文本。'):''
+   $('why').textContent=t.role+' · '+status+(t.finish?' ('+t.finish+')':'')+'　'+detail
+   $('why').className=limited?'warn':''
+   const u=t.usage
+   const empty=!u.inputTokens&&!u.outputTokens&&!u.totalTokens&&(a||b)
+   const input=empty?undefined:u.inputTokens,output=empty?undefined:u.outputTokens
+   $('usage').textContent='请求上限 '+number(t.limit)+'　输入 '+number(input)+'　输出 '+number(output)+'　其中推理 '+number(u.reasoningTokens)+'　单位为 token'
+   $('origin').textContent=t.model+' · '+time(t.started)+(t.ended?' · 用时 '+duration(t.ended-t.started):'')+' · 输入文本 '+number(t.inputChars)+' 字符 · 用量以 DSH 回报为准'
+ }catch(e){if(v===version)$('streamError').textContent=e.message}
+ finally{loading=false}
+}
+setInterval(fetchTrace,400)
+
 function activeBuild(j,r){
  const next=j.current||j.modules?.[j.locked.length]?.id
  return !r||!r.title.endsWith(' · '+next)
@@ -121,9 +222,13 @@ async function update(){
  const log='<details data-key="log"><summary>执行日志 · 本地时间</summary>'+j.events.slice().reverse().map(e=>'<p><span class="time">'+time(e.at)+'</span>'+esc(e.msg)+'</p>').join('')+'</details>'
  const state=new Map([...document.querySelectorAll('#body details[data-key]')].map(d=>[d.dataset.key,d.open]))
  const target=$('body')
+ const scroll=partNames.map(k=>$(k).scrollTop)
  const same=target.dataset.job===j.id
  target.dataset.job=j.id
- target.innerHTML='<div class="row"><h2 class="title">'+esc(j.title)+'</h2>'+chip(j)+btn+(j.ready?'<a class="button" href="?op=download&id='+j.id+'">下载 HTML</a>':'')+'</div><p class="muted" style="margin-top:8px">'+esc(j.model)+(j.attempt?' · 返修 '+j.attempt:'')+'</p><div class="track">'+names+'</div><article class="hero"><h3>'+esc(status)+'</h3><p>'+esc(hint)+'</p>'+stats+'</article>'+note+mod+runs+log
+ target.innerHTML='<div class="row"><h2 class="title">'+esc(j.title)+'</h2>'+chip(j)+btn+(j.ready?'<a class="button" href="?op=download&id='+j.id+'">下载 HTML</a>':'')+'</div><p class="muted" style="margin-top:8px">'+esc(j.model)+(j.attempt?' · 返修 '+j.attempt:'')+'</p><div class="track">'+names+'</div><article class="hero"><h3>'+esc(status)+'</h3><p>'+esc(hint)+'</p>'+stats+'</article>'+note+'<div id="mount"></div>'+mod+runs+log
+ $('mount').replaceWith(panel)
+ selectTrace(j)
+ if(same&&!$('tail').checked)partNames.forEach((k,i)=>$(k).scrollTop=scroll[i])
  if(same)for(const d of target.querySelectorAll('details[data-key]'))if(state.has(d.dataset.key))d.open=state.get(d.dataset.key)
  tick()
  }catch(e){$('net').textContent='连接失败 · '+e.message}finally{busy=false}

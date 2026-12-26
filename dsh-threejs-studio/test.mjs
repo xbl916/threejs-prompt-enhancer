@@ -74,9 +74,18 @@ const {chromium}=createRequire(path.resolve(skills,'threejs-visual-reviewer/pack
 let r,stop
 process.env.DSH_THREE_ROOT=root
 process.env.DSH_THREE_SKILLS=skills
+let release
+const waiting=new Promise(resolve=>release=resolve)
 const used=[],limits=[]
 save(path.join(root,'settings.json'),config)
-apply({agentDefaultModel,webServer:{register(route){r=route;return ()=>{r=null}}},effect(fn){stop=fn()},llm:{listProviders(){return [{id:'fixture',name:'Qwen4 本地测试'}]},async *stream(q){limits.push(q.maxTokens);yield {type:'reasoning-delta',text:'test'};used.push([q.provider,q.model,q.reasoningEffort]);await new Promise(resolve=>q.signal.addEventListener('abort',resolve,{once:true}));q.signal.throwIfAborted()}}})
+apply({agentDefaultModel,webServer:{register(route){r=route;return ()=>{r=null}}},effect(fn){stop=fn()},llm:{listProviders(){return [{id:'fixture',name:'Qwen4 本地测试'}]},async *stream(q){limits.push(q.maxTokens);yield {type:'reasoning-delta',text:'test'};used.push([q.provider,q.model,q.reasoningEffort]);if(used.length===1){
+    await new Promise(resolve=>q.signal.addEventListener('abort',resolve,{once:true}));q.signal.throwIfAborted()
+  }
+  await waiting
+  yield {type:'block-end',index:0,block:{type:'reasoning',text:'test'}}
+  yield {type:'text-delta',index:1,text:'<img src=x>'}
+  yield {type:'usage',usage:{inputTokens:123,outputTokens:456}}
+  yield {type:'finish',reason:{kind:'max-tokens'}}}}})
 assert.equal(r.auth,'required')
 const server=http.createServer((req,res)=>{
   if(req.url!=='/test-shell')return r.handler(req,res)
@@ -130,6 +139,8 @@ await p.click('#new')
 await p.fill('#prompt','仅界面测试')
 await p.click('#start')
 assert.equal(await p.locator('#stream').textContent(),'正在推理')
+await p.waitForFunction(()=>document.querySelector('#reasoning').textContent==='test',null,{timeout:6000})
+assert.equal(await p.locator('#text').textContent(),'')
 await p.click('[data-op="pause"]',{timeout:6000})
 await p.waitForSelector('[data-op="resume"]',{timeout:7000})
 assert.deepEqual(used,[['next','replacement',undefined]])
@@ -143,6 +154,24 @@ assert.deepEqual(await count(),{pending:2})
 assert.equal((await (await fetch(url+'?op=jobs')).json())[0].tokens,65536)
 assert.equal(limits[1],65536)
 assert.deepEqual(used[1],['other','second','low'])
+release()
+await p.waitForFunction(()=>document.querySelector('#why').textContent.includes('max-tokens'),null,{timeout:7000})
+assert.equal(await p.locator('#text').textContent(),'<img src=x>')
+assert.equal(await p.locator('#text img').count(),0)
+assert.equal(await p.locator('#reasoning').textContent(),'test')
+assert.match(await p.locator('#usage').textContent(),/输出 456.*推理 未报告/)
+const current=(await (await fetch(url+'?op=jobs')).json())[0]
+assert.equal(current.truncated.role,'拆分规划')
+assert.equal(current.requests.length,2)
+await p.waitForSelector('[data-op="resume"]',{timeout:6000})
+await p.selectOption('#history',current.requests[0].id)
+await p.waitForFunction(()=>document.querySelector('#why').textContent.includes('paused'),null,{timeout:5000})
+assert.equal(await p.locator('#text').textContent(),'')
+assert.equal(await p.locator('#reasoning').textContent(),'test')
+const other=jobs[0].id
+assert.equal((await fetch(url+'?op=trace&id='+other+'&request='+current.requests[1].id)).status,400)
+assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
+console.log('PASS live deltas, partial output, token report, raw text, paused history, request isolation')
 assert.deepEqual(errors,[])
 console.log('PASS DSH default selection, job snapshot, legacy settings, new provider and effort on resume')
 const finished=jobs.find(x=>x.ready)

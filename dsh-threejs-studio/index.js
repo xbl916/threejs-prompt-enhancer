@@ -1,3 +1,4 @@
+import {portion} from './trace.js'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,7 +12,7 @@ export const route='/threejs-studio'
 const page=read(new URL('./panel.html',import.meta.url))
 const owner=process.env
 const summary=(j,live)=>({id:j.id,title:(j.prompt.match(/(?:^|\s)#\s+([^\n]+)/)?.[1]||j.prompt.split('\n').find(l=>l.trim())||'未命名').trim().slice(0,65),
-  tokens:j.config.tokens,live:live?.id===j.id?{...live,elapsed:Date.now()-live.since,idle:live.last?Date.now()-live.last:null}:null,
+  requests:j.requests||[],tokens:j.config.tokens,live:live?.id===j.id?{...live,elapsed:Date.now()-live.since,idle:live.last?Date.now()-live.last:null}:null,
   truncated:j.truncated,current:j.candidate?.id,attempt:j.attempt||0,
   status:j.status,source:j.source,model:j.status==='等待中'?'开工时跟随 DSH':[...(j.selection?[j.selection.provider,j.selection.model,j.selection.reasoningEffort]:[j.config.model])].filter(Boolean).join(' / '),
   modules:j.plan?.modules,locked:j.accepted.map(x=>x.id),events:j.events.slice(-45),
@@ -45,6 +46,15 @@ export function handler(ctx,s){
           return reply({selection,warning,config:cfg(),imports:fs.readdirSync(path.join(s.root,'imports'),{withFileTypes:true}).filter(d=>d.isDirectory()&&/^[a-zA-Z][a-zA-Z0-9_-]{0,36}$/.test(d.name)).map(d=>d.name)})
         }
         const job=s.jobs.get(q.get('id'));assert(job,'任务不存在')
+        if(op==='trace'){
+          const key=q.get('request')
+          const entry=key?job.requests?.find(x=>x.id===key):job.requests?.at(-1)
+          assert(entry&&/^[a-f0-9-]{36}$/.test(entry.id),'没有这次请求的记录')
+          const active=s.trace?.id===entry.id
+          const file=s.file(job.id,entry.id+'.stream.json')
+          assert(active||fs.existsSync(file),'请求未归档，可能在运行时重启了宿主')
+          return reply(portion(active?s.trace:json(file),q))
+        }
         if(op==='download'){
           assert(job.status==='已通过'&&job.output,'未通过验收')
           const dir=s.file(job.id,job.output)
