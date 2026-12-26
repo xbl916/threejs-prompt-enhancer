@@ -1,0 +1,12 @@
+{
+  "name":"dsh-threejs-studio",
+  "version":"0.1.0",
+  "description":"Three.js 制作台 · 独立制作、逐图审查与回装复核",
+  "type":"module",
+  "main":"./index.js",
+  "engines":{"node":">=24.22.3"},
+  "files":["*.js","panel.html","cordis.patch.yml","README.md","test.mjs"],
+  "dsh":{"bundle":{"patch":["./cordis.patch.yml"]}},
+  "dependencies":{"esbuild":"0.21.5","three":"0.170.0"},
+  "scripts":{"test":"node test.mjs"}
+}

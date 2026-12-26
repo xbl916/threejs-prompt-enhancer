@@ -1,0 +1,80 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+import {Studio} from './engine.js'
+import {fingerprint,read,save,json} from './build.js'
+
+export const name='threejs-studio'
+export const inject=['webServer','llm','attachments']
+export const route='/threejs-studio'
+const page=read(new URL('./panel.html',import.meta.url))
+const owner=process.env
+const summary=j=>({id:j.id,title:j.prompt.slice(0,80),status:j.status,source:j.source,model:j.config.model,
+  modules:j.plan?.modules,locked:j.accepted.map(x=>x.id),events:j.events.slice(-45),
+  runs:j.runs.map(r=>({id:r.id,title:r.title,ok:r.ok,counts:r.counts,findings:r.findings,views:r.views.map(({focus,...v})=>v),summary:r.summary})),
+  ready:j.status==='已通过'&&!!j.output})
+
+export function handler(ctx,s){
+  const settings=path.join(s.root,'settings.json')
+  const cfg=()=>fs.existsSync(settings)?json(settings):{provider:owner.DSH_THREE_PROVIDER||'',model:owner.DSH_THREE_MODEL||'Qwen3.5-VL',width:960,height:600,tokens:16384,retries:2}
+  return async(req,res)=>{
+    const send=(type,data,status=200)=>{
+      res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+        'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
+      res.end(data)
+    }
+    const reply=o=>send('application/json',JSON.stringify(o))
+    try{
+      const q=new URL(req.url,'http://local').searchParams
+      if(req.method==='GET'){
+        if(!q.has('op'))return send('text/html; charset=utf-8',page)
+        const op=q.get('op')
+        if(op==='jobs')return reply([...s.jobs.values()].reverse().map(summary))
+        if(op==='info'){
+          const providers=ctx.llm.listProviders().filter(x=>!owner.DSH_THREE_PROVIDER||owner.DSH_THREE_PROVIDER===x.id)
+          return reply({providers,config:cfg(),imports:fs.readdirSync(path.join(s.root,'imports'),{withFileTypes:true}).filter(d=>d.isDirectory()&&/^[a-zA-Z][a-zA-Z0-9_-]{0,36}$/.test(d.name)).map(d=>d.name)})
+        }
+        const job=s.jobs.get(q.get('id'));assert(job,'任务不存在')
+        if(op==='download'){
+          assert(job.status==='已通过'&&job.output,'未通过验收')
+          const dir=s.file(job.id,job.output)
+          for(const r of job.runs.filter(x=>job.accepted.some(a=>a.solo===x.id||a.join===x.id)||job.output===x.id))
+            assert(r.ok&&r.seal===fingerprint(s.file(job.id,r.id)),'证据改变，请重新验收')
+          if(job.source)assert(fingerprint(path.join(s.root,'imports',job.source))===json(path.join(dir,'build.json')).inputs,'原项目已改变')
+          res.setHeader('Content-Disposition','attachment; filename="scene.html"')
+          return send('application/octet-stream',fs.readFileSync(path.join(dir,'index.html')))
+        }
+        assert(op==='image','无效请求')
+        const run=job.runs.find(x=>x.id===q.get('run')),v=run?.views.find(x=>x.file===q.get('file'))
+        assert(v,'无对应截图')
+        return send('image/png',fs.readFileSync(s.file(job.id,run.id,v.file)))
+      }
+      assert(req.method==='POST'&&req.headers['x-three-studio']==='1'&&req.headers['content-type']==='application/json','仅接受本页操作')
+      assert(req.headers.origin&&new URL(req.headers.origin).host===req.headers.host,'来源不一致，请保留 Host')
+      let text=''
+      req.setEncoding('utf8')
+      for await(const buf of req){text+=buf;assert(text.length<180000,'请求过大')}
+      const data=JSON.parse(text)
+      if(data.op==='start'){
+        const c=data.config
+        assert(ctx.llm.listProviders().some(x=>x.id===c.provider)&&(!owner.DSH_THREE_PROVIDER||owner.DSH_THREE_PROVIDER===c.provider),'提供方不可用')
+        assert(!owner.DSH_THREE_MODEL||owner.DSH_THREE_MODEL===c.model,'仅允许管理员指定模型')
+        const j=s.start(data);save(settings,j.config);return reply({id:j.id})
+      }
+      const j=s.jobs.get(data.id);assert(j,'任务不存在')
+      if(data.op==='pause')s.pause(j)
+      else if(data.op==='resume')s.resume(j)
+      else throw Error('未知操作')
+      reply({ok:true})
+    }catch(e){send('application/json',JSON.stringify({error:e.message}),400)}
+  }
+}
+export function apply(ctx){
+  const home=owner.DSH_HOME||path.join(os.homedir(),'.dsh')
+  const studio=new Studio(ctx,owner.DSH_THREE_ROOT||path.join(home,'threejs-studio'),owner.DSH_THREE_SKILLS||path.join(home,'skills'))
+  ctx.effect(()=>{
+    const off=ctx.webServer.register({kind:'exact',path:route,auth:'required',handler:handler(ctx,studio)})
+    return async()=>{off();await studio.close()}
+  })
+}

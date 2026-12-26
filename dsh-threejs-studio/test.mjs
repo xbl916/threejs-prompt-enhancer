@@ -1,0 +1,106 @@
+import http from 'node:http'
+import {createRequire} from 'node:module'
+import {pathToFileURL} from 'node:url'
+import {Studio,validatePlan,invoke} from './engine.js'
+import {json,save,sha,read,fingerprint} from './build.js'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+delete process.env.DSH_THREE_MODEL
+delete process.env.DSH_THREE_PROVIDER
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'studio-test-'))
+const skills=process.env.DSH_THREE_SKILLS||path.resolve('..')
+const plan={contract:'Y 向上，中央一个红色长方体',eye:[4,2,6],target:[0,0,0],modules:[{id:'shell',goal:'红色盒体，宽两米',center:[0,0,0],span:3,dimensions:[{object:'casePart',axis:'x',min:1.9,max:2.1}]}]}
+assert.throws(()=>validatePlan({...plan,modules:[{...plan.modules[0],dimensions:[]}]}))
+plan.modules.push({id:'plinth',goal:'底座',center:[0,-.6,0],span:4,dimensions:[{object:'basePart',axis:'x',min:2.9,max:3.1}]})
+let generated=0,images=0,pairs=0
+const config={provider:'fixture',model:'test',tokens:4096,width:400,height:260,retries:1}
+const ctx={attachments:{async saveImage({data,mediaType}){assert.equal(mediaType,'image/png');assert.equal(data[1],80);images++;return {id:'test'+images}}},llm:{async *stream(req){
+  assert.equal(req.messages.length,1)
+  const parts=req.messages[0].content
+  let text
+  if(req.system.includes('你是独立视觉验收员')){
+    assert.equal(parts[1].type,'image')
+    if(parts[2]){assert.equal(parts[2].type,'image');pairs++}
+    text=JSON.stringify({region:'中间',result:'pass',observation:'模拟响应，非真实视觉评分'})
+  }else if(req.system.includes('只输出一个完整 JavaScript')){
+    generated++
+    text='export default function({THREE:T,group}){const m=new T.Mesh(new T.BoxGeometry('+(generated===1?1:2)+',1,1),new T.MeshStandardMaterial({color:0xff3311}));m.name="casePart";group.add(m)}'
+    if(generated===3)text='export default function({THREE:T,group}){const m=new T.Mesh(new T.BoxGeometry(3,.2,2),new T.MeshStandardMaterial({color:0x4488ff}));m.position.y=-.6;m.name="basePart";group.add(m)}'
+  }else if(req.system.startsWith('仅规划'))text=JSON.stringify(plan)
+  else text='在中间制作红色盒体，校验两米宽度'
+  yield {type:'text-delta',text}
+  yield {type:'block-end',block:{type:'text',text}}
+  yield {type:'finish',reason:{kind:'stop'}}
+}}}
+console.log('fixture',root)
+const wait=async s=>{while(s.active)await s.pending}
+let s=new Studio(ctx,root,skills)
+if(process.argv[2]){
+  const folder=path.resolve(process.argv[2]),dest=path.join(root,'imports/ocean')
+  fs.mkdirSync(dest)
+  for(const part of ['src','template.html'])fs.cpSync(path.join(folder,part),path.join(dest,part),{recursive:true})
+  const j=s.start({prompt:'原件测试',config,source:'ocean',rules:{dimensions:[{object:'train_nose',axis:'z',min:12.5,max:14}]}})
+  await wait(s)
+  console.log(j.status,j.events.at(-1),j.runs.at(-1).counts)
+  assert.equal(j.status,'需处理');assert.match(j.events.at(-1).msg,/space.extent/)
+  assert(!j.output)
+  console.log('PASS existing project rejected despite fixture pass')
+}else{
+  const j=s.start({prompt:'测试模块',config})
+  const k=s.start({prompt:'排队',config});s.pause(k)
+  await wait(s)
+  console.log(j.status,j.events.slice(-3),generated,images)
+  assert.equal(j.status,'已通过');assert.equal(k.status,'已暂停')
+  assert.equal(generated,3);assert.equal(pairs,8);assert.equal(j.accepted.length,2);assert(images>=25)
+  assert(!j.runs[0].ok&&j.runs.length===6&&j.runs.slice(1).every(r=>r.ok))
+  s=new Studio(ctx,root,skills)
+  assert.equal(s.jobs.get(j.id).status,'已通过')
+  assert.equal(fingerprint(s.file(j.id,j.output)),j.runs.at(-1).seal)
+  console.log('PASS retry, independent image calls, serial queue, reload, source + evidence seal')
+}
+
+if(!process.argv[2]){
+const require=createRequire(process.cwd()+'/test.mjs')
+const {apply}=await import(pathToFileURL(process.cwd()+'/index.js'))
+const {chromium}=createRequire(path.resolve(skills,'threejs-visual-reviewer/package.json'))('playwright')
+let r,stop
+process.env.DSH_THREE_ROOT=root
+process.env.DSH_THREE_SKILLS=skills
+apply({webServer:{register(route){r=route;return ()=>{r=null}}},effect(fn){stop=fn()},llm:{listProviders(){return [{id:'fixture',name:'Qwen4 本地测试'}]},async *stream(q){await new Promise(resolve=>q.signal.addEventListener('abort',resolve,{once:true}));q.signal.throwIfAborted()}}})
+assert.equal(r.auth,'required')
+const server=http.createServer(r.handler)
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+let url='http://127.0.0.1:'+server.address().port+r.path
+const saved=path.join(skills,'threejs-visual-reviewer/.chromium-path')
+const b=await chromium.launch({executablePath:process.env.REVIEW_CHROMIUM||(fs.existsSync(saved)?read(saved).trim():undefined)})
+try{
+const p=await b.newPage({viewport:{width:1150,height:770}})
+const errors=[];p.on('pageerror',e=>errors.push(e.message))
+await p.goto(url)
+await p.waitForSelector('.job',{timeout:5000})
+await p.waitForSelector('#body img')
+await p.screenshot({path:path.join(root,'panel.png')})
+const jobs=await (await fetch(url+'?op=jobs')).json()
+for(const j of jobs){
+ const res=await fetch(url+'?op=download&id='+j.id)
+ assert.equal(res.status,j.ready?200:400)
+}
+await p.setViewportSize({width:390,height:844})
+assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
+await p.selectOption('#provider','fixture')
+await p.fill('#prompt','仅界面测试')
+await p.click('#start')
+await p.click('[data-op="pause"]',{timeout:6000})
+await p.waitForSelector('[data-op="resume"]',{timeout:7000})
+await p.click('[data-op="resume"]')
+await p.waitForSelector('[data-op="pause"]',{timeout:8000})
+assert.deepEqual(errors,[])
+const finished=jobs.find(x=>x.ready)
+const html=s.file(finished.id,s.jobs.get(finished.id).output,'index.html')
+fs.appendFileSync(html,'<!-- test -->')
+assert.equal((await fetch(url+'?op=download&id='+finished.id)).status,400)
+console.log('PASS panel, mobile, downloads, auth declaration, start, pause and resume')
+}finally{await b.close();await stop();server.close();assert(!r)}
+}

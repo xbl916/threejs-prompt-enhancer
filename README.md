@@ -7,6 +7,10 @@
 |[threejs-prompt-enhancer](SKILL.md)|把创意改成带镜头、材质、渲染和验收要求的中文提示词|根目录单个 SKILL.md|
 |[threejs-visual-reviewer](threejs-visual-reviewer/README.md)|浏览器截图、报错与空白检测、像素回归、模拟输入、证据检查、看图复盘|独立目录，Node.js 20+、Playwright、pngjs、Chromium|
 
+## 可选插件 · [DSH 三维制作台](dsh-threejs-studio/README.md)
+
+[复制给 DSH 安装或升级](dsh-threejs-studio/README.md#直接交给-dsh-安装或升级)。使用同一套技能和本地视觉模型，在登录后的 `/threejs-studio` 页面配置任务，监看独立制作、逐图复核、返修和回装。普通聊天保持原样。预览版按 DSH 0.3.0-rc.3 接口开发，真机联调范围见插件说明。原有两个技能可继续单独使用，下面的技能升级命令不会安装插件。
+
 ## 26 章版 · 核心模块独立制作、逐项验收再回装
 
 [复制升级指令](#复制给-dsh-从-github-升级) · [通用检测用法](threejs-visual-reviewer/README.md#场景检查和六向取景)

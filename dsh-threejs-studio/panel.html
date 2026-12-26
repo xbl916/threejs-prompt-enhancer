@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三维制作台 · DSH</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e8edf1;background:#10151c;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:17px 4vw;background:#171e28;border-bottom:1px solid #304051}h1,h2,h3,p{margin:0}h1{font-size:19px;letter-spacing:1px}h2{font-size:17px}h3{font-size:15px}small,label,.muted{color:#a8b9c8;font-size:13px}b,.ok{color:#65dbc0}header b{font:700 18px monospace;letter-spacing:2px}main{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;padding:24px 4vw;max-width:1650px;margin:auto}
+section,aside{min-width:0}article,details,.card{background:#19222e;border:1px solid #2a394a;border-radius:13px;padding:18px;margin-bottom:14px}
+label{display:block;margin-top:11px}button,input,textarea,select,.button{font:inherit;color:inherit;border-radius:7px;border:1px solid #3a4c5d;padding:8px 10px;background:#101821;max-width:100%}input,textarea,select{width:100%;color:#eef4fa;margin-top:5px}textarea{resize:vertical}button,summary,.button{cursor:pointer}button:hover,.button:hover{border-color:#70d9c2}button.primary,.button{background:#7de0c8;color:#102a2a;font-weight:650;text-decoration:none}button:disabled{opacity:.55}.primary{width:100%;margin-top:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.row>*{min-width:0}summary{font-weight:600}.warn,#error{color:#ffc983;overflow-wrap:anywhere}.job{width:100%;margin:7px 0 0;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.selected{background:#213c40;border-color:#63c3b0}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:16px;margin-top:12px}
+figure{margin:0;min-width:0;overflow-wrap:anywhere}img{width:100%;height:190px;object-fit:contain;background:#0d131a;border-radius:7px;cursor:zoom-in}pre{white-space:pre-wrap;font:12px/1.8 ui-monospace,monospace;max-height:245px;overflow:auto;overflow-wrap:anywhere;color:#bbcadb}progress{width:100%;accent-color:#75d9bf}p{overflow-wrap:anywhere}#empty{background:linear-gradient(135deg,#203442,#17212e);padding:40px;border-radius:15px}#empty p{max-width:570px;margin:16px 0}#empty h2{font-size:23px}.chip{font-size:12px;background:#101821;padding:4px 10px;border-radius:20px}a{color:#90e3d1}details p{margin-top:10px}details[open] summary{margin-bottom:10px}
+@media(max-width:820px){main{display:flex;flex-direction:column;gap:4px;padding:14px}header{padding:14px}#empty{padding:22px}}
+</style>
+<header><h1><b>DSH</b>　 三维制作台</h1><span id="net" class="muted">连接中…</span></header>
+<main><aside><article><h2>制作配置</h2>
+<label>任务类型<select id="src"><option value="">新建作品 · 自动分块制作</option></select></label>
+<label>原始需求或复验目标<textarea rows="5" id="prompt" placeholder="写清主要对象、风格、观察距离和不可改动的要求"></textarea></label>
+<label>DSH 模型提供方<select id="provider"></select></label><label>模型服务名<input id="model"></label>
+<div class="grid"><label>单次输出上限<input id="tokens" type="number"></label><label>自动返修次数<input id="retries" type="number"></label><label>截图宽度<input id="width" type="number"></label><label>截图高度<input id="height" type="number"></label></div>
+<label>额外检查规则 JSON<textarea id="rules" rows="2">{}</textarea></label>
+<label id="extra" hidden>复验机位计划 JSON<textarea id="shots" rows="3" placeholder="留空时采集静态主画面"></textarea></label>
+<small>请核对本地提供方。需求、代码和实际截图会发送到所选模型。仅复验可信作品。</small>
+<button id="start" class="primary">加入串行队列</button><div id="error" role="alert"></div></article>
+<article><h2>任务记录</h2><div id="list"></div></article></aside>
+<section><div id="empty"><h2>让每个核心模块先单独接受检查</h2><p>制作台会逐个完成独立预览、回装对照和最终打包。每次审查都会把真实截图送到独立的模型请求中。</p><small>已有项目放入工作目录的 imports 子目录后刷新本页。只读复验不会改写原件。</small></div><div id="body"></div></section></main>
+<script>
+const $=id=>document.getElementById(id)
+const fields=['tokens','retries','width','height']
+const esc=x=>String(x??'').replace(/[&<>"']/g,k=>'&#'+k.charCodeAt(0)+';')
+let selected='',stamp='',busy=false
+async function api(op,data){
+ const res=await fetch('?op='+op,data?{method:'POST',headers:{'X-Three-Studio':'1','Content-Type':'application/json'},body:JSON.stringify({op,...data})}:{})
+ const obj=await res.json()
+ if(!res.ok)throw Error(obj.error||res.status)
+ return obj
+}
+async function update(){
+ if(busy)return
+ busy=true
+ try{
+ const jobs=await api('jobs')
+ $('net').textContent='● 已连接　运行 '+jobs.filter(j=>j.status==='运行中').length+'　排队 '+jobs.filter(j=>j.status==='等待中').length
+ const j=jobs.find(j=>j.id===selected)||jobs[0]
+ if(!j)return
+ selected=j.id
+ const key=JSON.stringify(jobs)+selected
+ if(key===stamp)return
+ stamp=key
+ $('empty').hidden=true
+ $('list').innerHTML=jobs.map(x=>'<button class="job '+(selected===x.id?'selected':'')+'" data-job="'+x.id+'">'+esc(x.status)+' · '+esc(x.title)+'</button>').join('')
+ const total=j.modules?.length||0
+ const btn=['等待中','运行中'].includes(j.status)?'<button data-op="pause">暂停</button>':['已暂停','需处理'].includes(j.status)?'<button data-op="resume">继续复核</button>':''
+ const runs=j.runs.slice().reverse().map(r=>{
+ const count=r.counts||{}
+ return '<details '+(r.id===j.runs.at(-1).id?'open':'')+'><summary>'+esc(r.title)+'　'+r.id+'　<span class="'+(r.ok?'ok':'warn')+'">'+(r.ok?'通过':'未通过或待验')+'</span></summary>'+
+ '<small>几何通过 '+(count.PASS||0)+'　失败 '+(count.FAIL||0)+'　警告 '+(count.WARN||0)+'　未知 '+(count.UNKNOWN||0)+'</small>'+
+ '<div class="gallery">'+r.views.map(v=>{
+ const u='?op=image&id='+j.id+'&run='+r.id+'&file='+encodeURIComponent(v.file)
+ return '<figure><a href="'+u+'" target="_blank" rel="noopener"><img loading="lazy" alt="'+esc(v.id)+'" src="'+u+'"></a><figcaption>'+esc(v.id)+' · '+esc(({pass:'通过',fail:'失败',unseen:'未确认'})[v.result]||'待审')+'<p class="muted">'+esc(v.observation)+'</p><p class="warn">'+esc(v.repair)+'</p></figcaption></figure>'
+ }).join('')+'</div><p>'+esc(r.summary?.observation)+'</p>'+(r.findings?.length?'<details><summary>检查明细</summary><pre>'+esc(r.findings.map(x=>JSON.stringify(x)).join('\n'))+'</pre></details>':'')+'</details>'
+ }).join('')
+ $('body').innerHTML='<article><div class="row"><h2>'+esc(j.title)+'</h2><span class="chip">'+esc(j.status)+'</span>'+btn+(j.ready?'<a class="button" href="?op=download&id='+j.id+'">下载已验收 HTML</a>':'')+'</div><p class="muted">'+esc(j.model)+' · '+(j.source?'只读复验':('已回装 '+j.locked.length+' / '+total))+'</p>'+
+ (total?'<progress value="'+(j.locked.length+Number(j.ready))+'" max="'+(total+1)+'"></progress>'+j.modules.map(m=>'<p><b>'+(j.locked.includes(m.id)?'✓':'○')+' '+esc(m.id)+'</b>　'+esc(m.goal)+'</p>').join(''):'')+
+ '<p class="warn">'+esc(j.events.at(-1)?.msg)+'</p></article><details><summary>执行日志</summary><pre>'+esc(j.events.slice().reverse().map(e=>e.at.slice(11,19)+' UTC  '+e.msg).join('\n'))+'</pre></details>'+runs
+ }catch(e){$('net').textContent='连接失败 · '+e.message}finally{busy=false}
+}
+$('src').onchange=()=>{$('extra').hidden=!$('src').value}
+document.onclick=async e=>{
+ try{
+ const {op,job}=e.target.dataset
+ if(job){selected=job;await update()}
+ if(op){await api(op,{id:selected});await update()}
+ }catch(e){$('error').textContent=e.message}
+}
+$('start').onclick=async()=>{
+ $('error').textContent='';$('start').disabled=true
+ try{
+ const config={model:$('model').value.trim(),provider:$('provider').value}
+ for(const f of fields)config[f]=Number($(f).value)
+ const source=$('src').value
+ const j=await api('start',{config,source,prompt:$('prompt').value.trim(),rules:JSON.parse($('rules').value),shots:source&&$('shots').value.trim()?JSON.parse($('shots').value):undefined})
+ selected=j.id;await update()
+ }catch(e){$('error').textContent=e.message}finally{$('start').disabled=false}
+}
+api('info').then(({config,imports,providers})=>{
+ $('provider').add(new Option('选择本地模型提供方',''))
+ for(const p of providers)$('provider').add(new Option(p.name+' · '+p.id,p.id))
+ for(const name of imports)$('src').add(new Option('只读复验 · '+name,name))
+ for(const f of [...fields,'provider','model'])$(f).value=config[f]
+ $('src').onchange();update();setInterval(update,2500)
+}).catch(e=>$('error').textContent=e.message)
+</script></html>
